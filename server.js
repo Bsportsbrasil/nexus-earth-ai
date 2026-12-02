@@ -259,6 +259,17 @@ function jsonResponse(res, status, data) {
 const server = http.createServer(async (req, res) => {
   const proto = req.headers['x-forwarded-proto'] || 'http';
   const host = req.headers.host || `localhost:${PORT}`;
+
+  // 0a. Silicon Valley Canonical Domain Consolidation (www -> apex HTTP 301 preserving full path & query)
+  if (/^www\./i.test(host) && !host.includes('localhost') && !host.startsWith('127.')) {
+    const apexHost = host.replace(/^www\./i, '');
+    res.writeHead(301, {
+      'Location': `https://${apexHost}${req.url}`,
+      'Cache-Control': 'public, max-age=86400'
+    });
+    return res.end();
+  }
+
   const origin = `${proto}://${host}`;
   const url = new URL(req.url, origin);
   const pathname = url.pathname;
@@ -334,6 +345,48 @@ const server = http.createServer(async (req, res) => {
     <lastmod>${today}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${origin}/guide</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${origin}/articles</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>${origin}/earth</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>${origin}/faq</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>${origin}/about</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>${origin}/privacy</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>${origin}/terms</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
   </url>`;
 
     // Indexa as 100 páginas individuais de projetos para o Google rastrear
@@ -2426,7 +2479,11 @@ const server = http.createServer(async (req, res) => {
         if (!agent) {
           return jsonResponse(res, 404, { error: `Projeto #${agentId} não encontrado.` });
         }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, max-age=120, stale-while-revalidate=600',
+          'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+        });
         return res.end(autonomousDistributionEngine.generateSingleSolutionHTML(agent));
       }
 
@@ -2556,21 +2613,33 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/aura-intelligence' || pathname === '/agencia-global' || pathname === '/agency' || pathname === '/aura-agency') {
     const pagePath = path.join(__dirname, 'aura_intelligence.html');
     if (fs.existsSync(pagePath)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=120, stale-while-revalidate=600',
+        'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+      });
       return res.end(fs.readFileSync(pagePath, 'utf8'));
     }
   }
 
   // Public Autonomous Deals Showcase Route (/ofertas, /promocoes, /radar-ofertas)
   if (pathname === '/ofertas' || pathname === '/promocoes' || pathname === '/radar-ofertas' || pathname === '/achadinhos') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+      'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+    });
     return res.end(autonomousDistributionEngine.generatePublicShowcaseHTML());
   }
 
   // Public Autonomous Projects Showcase Route (/projetos, /solutions, /marketplace, /portfolio)
   if (pathname === '/projetos' || pathname === '/solutions' || pathname === '/marketplace' || pathname === '/portfolio') {
     const fullState = swarm100Engine.getSwarmState();
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=120, stale-while-revalidate=600',
+      'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+    });
     return res.end(autonomousDistributionEngine.generateProjectsShowcaseHTML(fullState.agents));
   }
 
@@ -2679,12 +2748,14 @@ const server = http.createServer(async (req, res) => {
         : 'index, follow, max-image-preview:large, max-snippet:-1'
     };
 
-    // Cache-Control headers for high-performance mobile loading & Lighthouse compliance
+    // Cache-Control headers for high-performance mobile loading & Lighthouse / Core Web Vitals compliance
     if (filePath === '/sw.js') {
       headers['Service-Worker-Allowed'] = '/';
       headers['Cache-Control'] = 'no-cache';
+    } else if (isRestrictedAdmin) {
+      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private';
     } else if (filePath === '/' || ext === '.html' || filePath.startsWith('/mobile')) {
-      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300';
     } else if (ext === '.js' || ext === '.css') {
       headers['Cache-Control'] = 'public, max-age=60, must-revalidate';
     } else {

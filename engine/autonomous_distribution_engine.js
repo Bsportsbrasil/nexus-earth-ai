@@ -63,8 +63,19 @@ export class AutonomousDistributionEngine {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Radar de Ofertas Oficiais • Mercado Livre Seleção Full</title>
-  <meta name="description" content="Seleção inteligente de ofertas com até 58% de desconto, cupons ativos e entrega Full rápida no Mercado Livre.">
+  <title>Radar de Ofertas Oficiais • Mercado Livre Seleção Full | NEXUS</title>
+  <meta name="description" content="Ofertas selecionadas no Mercado Livre com entrega Full, descontos reais verificados e atualização contínua 24/7 no Radar NEXUS.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="https://nexusearthai.com/ofertas">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nexusearthai.com/ofertas">
+  <meta property="og:title" content="Radar de Ofertas Oficiais • Mercado Livre Seleção Full | NEXUS">
+  <meta property="og:description" content="Ofertas selecionadas no Mercado Livre com entrega Full e descontos verificados 24/7.">
+  <meta property="og:image" content="https://nexusearthai.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"CollectionPage","name":"Radar de Ofertas Oficiais Mercado Livre","url":"https://nexusearthai.com/ofertas","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"NEXUS Earth AI","url":"https://nexusearthai.com/"}}
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     body { margin: 0; background: #030712; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; }
@@ -193,8 +204,19 @@ export class AutonomousDistributionEngine {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NEXUS Solutions • 100 Micro-SaaS &amp; Projetos Autônomos de Superinteligência</title>
-  <meta name="description" content="Ecossistema completo de 100 soluções digitais em produção: APIs, Micro-SaaS B2B, automações inteligentes, extensões e dados com operação perpétua.">
+  <title>NEXUS Solutions • 100 Micro-SaaS &amp; Projetos Autônomos de IA</title>
+  <meta name="description" content="Diretório oficial de 100 soluções digitais NEXUS: APIs, Micro-SaaS B2B, automações com IA e workflows prontos para empresas.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="https://nexusearthai.com/projetos">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nexusearthai.com/projetos">
+  <meta property="og:title" content="NEXUS Solutions • 100 Micro-SaaS &amp; Projetos Autônomos de IA">
+  <meta property="og:description" content="100 soluções digitais NEXUS: APIs, Micro-SaaS B2B e automações inteligentes.">
+  <meta property="og:image" content="https://nexusearthai.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"CollectionPage","name":"NEXUS Solutions — 100 Micro-SaaS e Projetos de IA","url":"https://nexusearthai.com/projetos","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"NEXUS Earth AI","url":"https://nexusearthai.com/"}}
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     body { margin: 0; background: #030712; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; }
@@ -252,6 +274,25 @@ export class AutonomousDistributionEngine {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${agent.name} • NEXUS Solution Official</title>
   <meta name="description" content="${agent.role}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="https://nexusearthai.com/api/swarm/solution/${agent.id}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nexusearthai.com/api/swarm/solution/${agent.id}">
+  <meta property="og:title" content="${agent.name} • NEXUS Solution Official">
+  <meta property="og:description" content="${agent.role}">
+  <meta property="og:image" content="https://nexusearthai.com/og-image.png">
+  <script type="application/ld+json">
+  ${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: agent.name,
+    description: agent.role,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: `https://nexusearthai.com/api/swarm/solution/${agent.id}`,
+    publisher: { '@type': 'Organization', name: 'NEXUS Earth AI', url: 'https://nexusearthai.com/' }
+  })}
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     body { margin: 0; background: #030712; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
