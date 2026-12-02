@@ -22,6 +22,7 @@ import { globalOmniscienceRAG } from './global_omniscience_rag.js';
 import { securityController } from './security_control.js';
 import { c2Engine } from './c2_sovereign.js';
 import { writeJsonAtomic, readJsonSafe } from './storage_adapter.js';
+import { seoBlogEngine } from './seo_blog_engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -192,6 +193,7 @@ export class AutonomousLearningDaemon {
 
       let approved = 0;
       let blocked = 0;
+      const approvedStatements = [];
       for (const fact of candidateFacts) {
         // Anti-poisoning security gate before epistemic commit
         const lineage = c2Engine.inspectTrainingLineage(fact.statement);
@@ -204,8 +206,27 @@ export class AutonomousLearningDaemon {
           agentId: 'AUTONOMOUS_SCIENTIFIC_DAEMON',
           category: fact.category
         });
-        if (evalRes.ok) approved++;
-        else blocked++;
+        if (evalRes.ok) {
+          approved++;
+          approvedStatements.push(fact.statement);
+        } else {
+          blocked++;
+        }
+      }
+
+      // Publish 1 verified scientific SEO/GEO briefing per day onto /blog (zero spam, real DOI citations)
+      let publishedBlogSlug = null;
+      if (approved > 0 && !process.env.NEXUS_TEST_MODE) {
+        try {
+          const brief = seoBlogEngine.publishAutonomousScientificBrief({
+            topic: item.topic,
+            domain: item.domain,
+            papers: ingested?.papers || [],
+            rootSummary: ingested?.root?.summary || '',
+            approvedFacts: approvedStatements
+          });
+          if (brief) publishedBlogSlug = brief.slug;
+        } catch (_) {}
       }
 
       // Feed World Learner Organism with real grounded scientific observation
@@ -254,6 +275,7 @@ export class AutonomousLearningDaemon {
         graphNodesAfter: graphDB.nodes.size,
         trimmedNodes: trimmed,
         crossDomainBridges,
+        publishedBlogSlug,
         integritySha256: crypto
           .createHash('sha256')
           .update(`${item.topic}|${approved}|${blocked}|${this.lastRunAt}`)

@@ -43,6 +43,7 @@ import { mlOffersManager } from './engine/ml_offers_manager.js';
 import { cloudDbBridge, writeJsonAtomic } from './engine/storage_adapter.js';
 import { adminVaultConfig } from './engine/admin_vault_config.js';
 import { autonomousLearningDaemon } from './engine/autonomous_learning_daemon.js';
+import { seoBlogEngine } from './engine/seo_blog_engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5173);
@@ -287,6 +288,7 @@ const server = http.createServer(async (req, res) => {
       'Allow: /icon-512.png',
       'Allow: /og-image.png',
       'Allow: /llms.txt',
+      'Allow: /blog',
       'Allow: /ofertas',
       'Allow: /projetos',
       'Allow: /api/swarm/solution/',
@@ -330,6 +332,8 @@ const server = http.createServer(async (req, res) => {
       `- [Aura Intelligence — AI Agency](${origin}/aura-intelligence): Generative Engine Optimization (GEO) and enterprise AI agency solutions.`,
       `- [NEXUS Solutions — 100 Micro-SaaS Directory](${origin}/projetos): Catalog of 100 specialized B2B AI automation and Micro-SaaS solutions.`,
       `- [Verified Deals Radar](${origin}/ofertas): Curated Mercado Livre Full deals showcase.`,
+      `- [Technical Blog & Verified Research Briefings](${origin}/blog): Deep-dive guides on voice AI, TEA inclusion, Glass-Box LGPD/EU AI Act, Earth Geo, GraphRAG, and GEO.`,
+      ...seoBlogEngine.getAllPosts().slice(0, 20).map(p => `- [${p.title}](${origin}/blog/${p.slug})`),
       '',
       '## Public Technical & Open Telemetry Endpoints',
       `- [OpenAPI 3.0.3 Spec](${origin}/openapi.json)`,
@@ -447,7 +451,24 @@ const server = http.createServer(async (req, res) => {
     <lastmod>${today}</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>${origin}/blog</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
   </url>`;
+
+    // Indexa todos os artigos editoriais e briefings científicos verificados (/blog/:slug)
+    for (const post of seoBlogEngine.getAllPosts()) {
+      sitemap += `
+  <url>
+    <loc>${origin}/blog/${post.slug}</loc>
+    <lastmod>${post.updatedAt || post.publishedAt || today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>`;
+    }
 
     // Indexa as 100 páginas individuais de projetos para o Google rastrear
     for (let i = 1; i <= 100; i++) {
@@ -2679,6 +2700,45 @@ const server = http.createServer(async (req, res) => {
         'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
       });
       return res.end(fs.readFileSync(pagePath, 'utf8'));
+    }
+  }
+
+  // Public SEO & GEO Editorial Hub (/blog & /blog/:slug)
+  if (req.method === 'GET' && (pathname === '/blog' || pathname === '/blog/')) {
+    const html = seoBlogEngine.renderHubHTML();
+    const acceptEnc = req.headers['accept-encoding'] || '';
+    const hdrs = {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=120, stale-while-revalidate=600',
+      'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+    };
+    if (acceptEnc.includes('gzip')) {
+      hdrs['Content-Encoding'] = 'gzip';
+      res.writeHead(200, hdrs);
+      return res.end(zlib.gzipSync(Buffer.from(html, 'utf8'), { level: 6 }));
+    }
+    res.writeHead(200, hdrs);
+    return res.end(html);
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/blog/')) {
+    const slug = pathname.slice('/blog/'.length).replace(/\/+$/, '').trim();
+    const post = seoBlogEngine.getPostBySlug(slug);
+    if (post) {
+      const html = seoBlogEngine.renderPostHTML(post);
+      const acceptEnc = req.headers['accept-encoding'] || '';
+      const hdrs = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=120, stale-while-revalidate=600',
+        'X-Robots-Tag': 'index, follow, max-image-preview:large, max-snippet:-1'
+      };
+      if (acceptEnc.includes('gzip')) {
+        hdrs['Content-Encoding'] = 'gzip';
+        res.writeHead(200, hdrs);
+        return res.end(zlib.gzipSync(Buffer.from(html, 'utf8'), { level: 6 }));
+      }
+      res.writeHead(200, hdrs);
+      return res.end(html);
     }
   }
 
