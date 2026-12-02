@@ -44,6 +44,7 @@ import { cloudDbBridge, writeJsonAtomic } from './engine/storage_adapter.js';
 import { adminVaultConfig } from './engine/admin_vault_config.js';
 import { autonomousLearningDaemon } from './engine/autonomous_learning_daemon.js';
 import { seoBlogEngine } from './engine/seo_blog_engine.js';
+import { dailyTechNewsPublisher } from './engine/daily_tech_news_publisher.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5173);
@@ -289,6 +290,7 @@ const server = http.createServer(async (req, res) => {
       'Allow: /og-image.png',
       'Allow: /llms.txt',
       'Allow: /blog',
+      'Allow: /blog/rss.xml',
       'Allow: /ofertas',
       'Allow: /projetos',
       'Allow: /api/swarm/solution/',
@@ -346,6 +348,44 @@ const server = http.createServer(async (req, res) => {
     ].join('\n');
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     return res.end(llmsTxt);
+  }
+
+  // 0c. Official IndexNow Verification Key File (Bing, DuckDuckGo, Microsoft Copilot, ChatGPT Search)
+  if (req.method === 'GET' && pathname === `/${dailyTechNewsPublisher.indexNowKey}.txt`) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(dailyTechNewsPublisher.indexNowKey);
+  }
+
+  // 0d. Official RSS 2.0 Feed (/blog/rss.xml & /rss.xml) for Google Discover, News & Feed Readers
+  if (req.method === 'GET' && (pathname === '/blog/rss.xml' || pathname === '/rss.xml')) {
+    const rssXml = seoBlogEngine.renderRssXML();
+    res.writeHead(200, {
+      'Content-Type': 'application/rss+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, stale-while-revalidate=900'
+    });
+    return res.end(rssXml);
+  }
+
+  // 0e. Public High-Performance JSON Feed of Daily Tech News & Editorial Articles (/api/blog/posts)
+  if (req.method === 'GET' && pathname === '/api/blog/posts') {
+    const limit = Math.min(40, Math.max(1, parseInt(url.searchParams.get('limit') || '15', 10) || 15));
+    const posts = seoBlogEngine.getAllPosts().slice(0, limit).map(p => ({
+      slug: p.slug,
+      url: `/blog/${p.slug}`,
+      title: p.title,
+      h1: p.h1,
+      metaDescription: p.metaDescription,
+      category: p.category,
+      publishedAt: p.publishedAt,
+      isNews: Boolean(p.isNews),
+      externalSourcesCount: (p.externalLinks || []).length
+    }));
+    return jsonResponse(res, 200, {
+      ok: true,
+      total: seoBlogEngine.getAllPosts().length,
+      newsroom: dailyTechNewsPublisher.getStatus(),
+      posts
+    });
   }
 
   if (req.method === 'GET' && pathname === '/sitemap.xml') {
@@ -2330,6 +2370,45 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // 6k-news. Owner-Only Daily Global Tech Newsroom & IndexNow Controls
+  if (pathname === '/api/admin/blog/publish-daily-news' && req.method === 'POST') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
+    try {
+      const body = await parseJsonBody(req).catch(() => ({}));
+      const pubRes = await dailyTechNewsPublisher.publishDailyEdition({ force: Boolean(body.force) });
+      return jsonResponse(res, pubRes.ok ? 200 : 500, {
+        ...pubRes,
+        newsroom: dailyTechNewsPublisher.getStatus()
+      });
+    } catch (e) {
+      return jsonResponse(res, 500, { error: e.message });
+    }
+  }
+
+  if (pathname === '/api/admin/seo/ping-indexnow' && req.method === 'POST') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
+    try {
+      const baseUrls = [
+        'https://nexusearthai.com/',
+        'https://nexusearthai.com/blog',
+        'https://nexusearthai.com/aura',
+        'https://nexusearthai.com/earth',
+        'https://nexusearthai.com/agents',
+        'https://nexusearthai.com/knowledge',
+        'https://nexusearthai.com/guide',
+        'https://nexusearthai.com/articles',
+        'https://nexusearthai.com/ofertas',
+        'https://nexusearthai.com/projetos',
+        'https://nexusearthai.com/aura-intelligence',
+        ...seoBlogEngine.getAllPosts().slice(0, 40).map(p => `https://nexusearthai.com/blog/${p.slug}`)
+      ];
+      const pingRes = await dailyTechNewsPublisher.pingIndexNow(baseUrls);
+      return jsonResponse(res, 200, { ok: pingRes.ok, indexNow: pingRes });
+    } catch (e) {
+      return jsonResponse(res, 500, { error: e.message });
+    }
+  }
+
   // 6m. Global Omniscient Vector Search & Cross-Domain Reasoning (/api/global-rag/*)
   if (pathname.startsWith('/api/global-rag/')) {
     try {
@@ -3129,6 +3208,9 @@ try { c2Engine.syncWithAuthEngine(authEngine); } catch (_) {}
 
 // Start Safe 24/7 Autonomous Scientific Continuous Learning Daemon (Zero-PII, Kill-Switch Subordinated)
 try { autonomousLearningDaemon.startScheduler(); } catch (_) {}
+
+// Start Safe 24/7 Daily Global Tech Newsroom Publisher + IndexNow Notifier
+try { dailyTechNewsPublisher.startScheduler(); } catch (_) {}
 
 // 24/7 Autonomous Telegram Offer Broadcaster (Active only when configured via Admin Vault Tab 15)
 if (!process.env.NEXUS_TEST_MODE) {

@@ -453,9 +453,72 @@ export class SeoBlogEngine {
     };
 
     this.dynamicPosts.unshift(post);
-    if (this.dynamicPosts.length > 60) this.dynamicPosts.pop();
+    if (this.dynamicPosts.length > 180) this.dynamicPosts.pop();
     this._save();
     return post;
+  }
+
+  /**
+   * Publica ou atualiza um artigo editorial/notícia global verificado com links internos e externos reais
+   */
+  publishDailyNewsPost(post) {
+    if (!post || !post.slug || !post.h1) return null;
+    const cleanSlug = slugify(post.slug);
+    if (!cleanSlug) return null;
+    if (this.getPostBySlug(cleanSlug)) return null;
+
+    const record = {
+      slug: cleanSlug,
+      lang: post.lang || 'pt-BR',
+      category: post.category || 'Notícias Tech Globais',
+      source: post.source || 'DAILY_GLOBAL_TECH_NEWS',
+      isNews: true,
+      publishedAt: post.publishedAt || new Date().toISOString().slice(0, 10),
+      updatedAt: post.updatedAt || new Date().toISOString().slice(0, 10),
+      publishedIso: post.publishedIso || new Date().toISOString(),
+      title: String(post.title || post.h1).slice(0, 110),
+      metaDescription: String(post.metaDescription || '').slice(0, 165),
+      h1: String(post.h1).slice(0, 140),
+      ctaLabel: post.ctaLabel || 'Explorar na Plataforma NEXUS',
+      ctaHref: post.ctaHref || '/aura',
+      sections: Array.isArray(post.sections) ? post.sections.slice(0, 8) : [],
+      externalLinks: Array.isArray(post.externalLinks) ? post.externalLinks.slice(0, 8) : [],
+      internalLinks: Array.isArray(post.internalLinks) ? post.internalLinks.slice(0, 6) : [],
+      faq: Array.isArray(post.faq) ? post.faq.slice(0, 4) : []
+    };
+
+    this.dynamicPosts.unshift(record);
+    if (this.dynamicPosts.length > 180) this.dynamicPosts.pop();
+    this._save();
+    return record;
+  }
+
+  /**
+   * Gera Feed RSS 2.0 oficial (/blog/rss.xml) para Google Discover, News e agregadores
+   */
+  renderRssXML() {
+    const posts = this.getAllPosts().slice(0, 40);
+    const items = posts.map(p => `  <item>
+    <title><![CDATA[${p.title}]]></title>
+    <link>${BASE_URL}/blog/${esc(p.slug)}</link>
+    <guid isPermaLink="true">${BASE_URL}/blog/${esc(p.slug)}</guid>
+    <pubDate>${new Date(p.publishedIso || `${p.publishedAt}T12:00:00Z`).toUTCString()}</pubDate>
+    <category><![CDATA[${p.category}]]></category>
+    <description><![CDATA[${p.metaDescription}]]></description>
+  </item>`).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>NEXUS Earth AI — Notícias Globais de Tecnologia, IA &amp; Ciência</title>
+  <link>${BASE_URL}/blog</link>
+  <atom:link href="${BASE_URL}/blog/rss.xml" rel="self" type="application/rss+xml" />
+  <description>Artigos diários verificados com as principais notícias globais de tecnologia, inteligência artificial, cibersegurança, ciência e inovação.</description>
+  <language>pt-BR</language>
+  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${items}
+</channel>
+</rss>`;
   }
 
   renderHubHTML() {
@@ -497,10 +560,11 @@ export class SeoBlogEngine {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Blog &amp; Guias Práticos de IA, Voz Neural, TEA, GEO e GraphRAG | NEXUS</title>
-  <meta name="description" content="Artigos técnicos e pesquisas verificadas pela NEXUS Earth AI sobre IA com voz em português, inclusão TEA, mapas 3D KML, GraphRAG científico, LGPD e GEO.">
+  <title>Notícias Globais de Tecnologia, IA, Voz Neural &amp; Ciência | NEXUS Blog</title>
+  <meta name="description" content="Novos artigos diários com as principais notícias globais de tecnologia, IA, cibersegurança, ciência e inovação — fontes reais verificadas no NEXUS Earth AI.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <link rel="canonical" href="${BASE_URL}/blog">
+  <link rel="alternate" type="application/rss+xml" title="NEXUS Earth AI — Notícias Globais de Tecnologia (RSS)" href="${BASE_URL}/blog/rss.xml">
   <meta property="og:type" content="website">
   <meta property="og:url" content="${BASE_URL}/blog">
   <meta property="og:title" content="Blog &amp; Guias Práticos de IA | NEXUS Earth AI">
@@ -582,19 +646,44 @@ export class SeoBlogEngine {
       </section>
     ` : '';
 
+    const externalLinksHtml = (post.externalLinks || []).length ? `
+      <section style="margin-top:28px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:18px 20px;">
+        <h2 style="font-size:1.08rem;color:#38bdf8;margin:0 0 10px;">🔗 Fontes Oficiais &amp; Referências Externas Verificadas</h2>
+        <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:0.9rem;">
+          ${post.externalLinks.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;">${esc(l.title || l.url)}</a>${l.source ? ` <span style="color:#94a3b8;font-size:0.8rem;">(${esc(l.source)})</span>` : ''}</li>`).join('')}
+        </ul>
+      </section>
+    ` : '';
+
+    const defaultInternal = [
+      { title: 'Conversar com a AURA Live (Voz Neural 11 Idiomas)', url: '/aura' },
+      { title: 'Explorar o GraphRAG Científico em Tempo Real', url: '/knowledge' },
+      { title: 'Ver Diretório de 100 Soluções & Micro-SaaS de IA', url: '/projetos' },
+      { title: 'Radar de Ofertas Mercado Livre (Entrega Full)', url: '/ofertas' }
+    ];
+    const internalList = (post.internalLinks && post.internalLinks.length) ? post.internalLinks : defaultInternal;
+    const internalLinksHtml = `
+      <section style="margin-top:22px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:18px 20px;">
+        <h2 style="font-size:1.05rem;color:#34d399;margin:0 0 10px;">🧭 Recursos Relacionados na Plataforma NEXUS</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+          ${internalList.map(l => `<a href="${esc(l.url)}" style="display:block;padding:10px 12px;border-radius:8px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.08);color:#e2e8f0;text-decoration:none;font-size:0.86rem;font-weight:600;">→ ${esc(l.title)}</a>`).join('')}
+        </div>
+      </section>
+    `;
+
     const jsonLd = {
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': 'Article',
+          '@type': post.isNews ? 'NewsArticle' : 'Article',
           headline: post.h1,
           description: post.metaDescription,
           inLanguage: post.lang || 'pt-BR',
-          datePublished: post.publishedAt,
-          dateModified: post.updatedAt || post.publishedAt,
+          datePublished: post.publishedIso || post.publishedAt,
+          dateModified: post.publishedIso || post.updatedAt || post.publishedAt,
           mainEntityOfPage: canonical,
           image: `${BASE_URL}/og-image.png`,
-          author: { '@type': 'Organization', name: 'NEXUS Earth AI Research', url: `${BASE_URL}/about` },
+          author: { '@type': 'Organization', name: 'NEXUS Earth AI Newsroom & Research', url: `${BASE_URL}/about` },
           publisher: {
             '@type': 'Organization',
             name: 'NEXUS Earth AI',
@@ -665,6 +754,8 @@ export class SeoBlogEngine {
       <h1 style="font-size:clamp(1.7rem,4vw,2.35rem);line-height:1.22;margin:0 0 18px;color:#fff;">${esc(post.h1)}</h1>
       <p style="font-size:1.06rem;color:#94a3b8;line-height:1.65;margin:0 0 28px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.08);">${esc(post.metaDescription)}</p>
       ${sectionsHtml}
+      ${externalLinksHtml}
+      ${internalLinksHtml}
       <div class="cta-box">
         <div>
           <strong style="font-size:1.05rem;color:#fff;display:block;margin-bottom:4px;">Experimente na Prática na Plataforma NEXUS</strong>

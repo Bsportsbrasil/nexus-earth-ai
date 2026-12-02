@@ -10,6 +10,7 @@
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://nexusearthai.com/" />
+  <link rel="alternate" type="application/rss+xml" title="NEXUS Earth AI — Notícias Globais de Tecnologia (RSS)" href="https://nexusearthai.com/blog/rss.xml" />
   <link rel="alternate" hreflang="pt-BR" href="https://nexusearthai.com/" />
   <link rel="alternate" hreflang="x-default" href="https://nexusearthai.com/" />
 
@@ -1789,6 +1790,40 @@
       <button class="btn-secondary article-filter-chip" data-tag="graphrag">🕸️ GraphRAG &amp; Grounding</button>
       <button class="btn-secondary article-filter-chip" data-tag="governance">⚖️ Governança &amp; EU AI Act</button>
     </div>
+
+    <!-- Live Daily Global Tech News Strip synced with /blog -->
+    <div class="glass-panel" style="padding:1.25rem 1.4rem;border-radius:14px;border:1px solid rgba(0,245,255,0.3);margin-bottom:1.75rem;background:linear-gradient(135deg,rgba(0,245,255,0.06),rgba(16,185,129,0.05),rgba(2,6,23,0.92));">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0.9rem;">
+        <div>
+          <span class="agent-badge DONE" style="font-size:0.68rem;">🌐 REDAÇÃO GLOBAL DE TECNOLOGIA 24/7 • FONTES VERIFICADAS</span>
+          <h3 style="margin:6px 0 2px;font-size:1.15rem;color:#fff;">Principais Notícias Globais de Tecnologia Publicadas Hoje</h3>
+        </div>
+        <a href="/blog" class="btn-primary" style="text-decoration:none;font-size:0.78rem;padding:0.45rem 0.95rem;">Abrir Portal Completo (/blog) →</a>
+      </div>
+      <div id="live-daily-tech-articles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.9rem;font-size:0.82rem;color:var(--text-secondary);">
+        Carregando edições diárias verificadas...
+      </div>
+    </div>
+    <script>
+      (function () {
+        var box = document.getElementById('live-daily-tech-articles');
+        if (!box) return;
+        fetch('/api/blog/posts?limit=6')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !Array.isArray(d.posts) || !d.posts.length) return;
+            var e = function (s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+            box.innerHTML = d.posts.map(function (p) {
+              return '<a href="' + e(p.url) + '" style="display:block;padding:12px;border-radius:10px;background:rgba(15,23,42,0.82);border:1px solid rgba(255,255,255,0.09);text-decoration:none;color:#f8fafc;">' +
+                '<div style="font-size:0.68rem;font-family:monospace;color:#38bdf8;margin-bottom:4px;">' + e(p.category || 'Tech') + ' • ' + e(p.publishedAt || '') + '</div>' +
+                '<div style="font-weight:700;font-size:0.88rem;line-height:1.35;margin-bottom:5px;">' + e(p.h1 || p.title) + '</div>' +
+                '<div style="font-size:0.76rem;color:#94a3b8;line-height:1.45;">' + e((p.metaDescription || '').slice(0, 115)) + '...</div>' +
+              '</a>';
+            }).join('');
+          })
+          .catch(function () {});
+      })();
+    </script>
 
     <!-- Articles Grid -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:1.5rem" id="articles-grid">
