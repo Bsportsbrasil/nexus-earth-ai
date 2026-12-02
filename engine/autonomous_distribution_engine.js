@@ -272,36 +272,55 @@ export class AutonomousDistributionEngine {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${agent.name} • NEXUS Solution Official</title>
-  <meta name="description" content="${agent.role}">
+  <title>${agent.name} • Solução B2B de IA | NEXUS Earth AI</title>
+  <meta name="description" content="${agent.name}: ${agent.role}. Solução digital autônoma de ${agent.sector} no ecossistema NEXUS Earth AI com ativação imediata via Pix.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <link rel="canonical" href="https://nexusearthai.com/api/swarm/solution/${agent.id}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://nexusearthai.com/api/swarm/solution/${agent.id}">
-  <meta property="og:title" content="${agent.name} • NEXUS Solution Official">
-  <meta property="og:description" content="${agent.role}">
+  <meta property="og:title" content="${agent.name} • Solução B2B de IA | NEXUS Earth AI">
+  <meta property="og:description" content="${agent.name}: ${agent.role}. Operação contínua no ecossistema NEXUS Earth AI.">
   <meta property="og:image" content="https://nexusearthai.com/og-image.png">
   <script type="application/ld+json">
   ${JSON.stringify({
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: agent.name,
-    description: agent.role,
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    url: `https://nexusearthai.com/api/swarm/solution/${agent.id}`,
-    publisher: { '@type': 'Organization', name: 'NEXUS Earth AI', url: 'https://nexusearthai.com/' }
+    '@graph': [
+      {
+        '@type': 'SoftwareApplication',
+        name: agent.name,
+        description: agent.role,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        url: `https://nexusearthai.com/api/swarm/solution/${agent.id}`,
+        publisher: { '@type': 'Organization', name: 'NEXUS Earth AI', url: 'https://nexusearthai.com/' }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'NEXUS Earth AI', item: 'https://nexusearthai.com/' },
+          { '@type': 'ListItem', position: 2, name: '100 Projetos NEXUS', item: 'https://nexusearthai.com/projetos' },
+          { '@type': 'ListItem', position: 3, name: agent.name, item: `https://nexusearthai.com/api/swarm/solution/${agent.id}` }
+        ]
+      }
+    ]
   })}
   </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     body { margin: 0; background: #030712; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
-    .card { max-width: 840px; margin: 40px auto; background: rgba(15,23,42,0.9); border: 1px solid rgba(0,245,255,0.25); border-radius: 16px; padding: 32px; box-shadow: 0 12px 36px rgba(0,0,0,0.6); }
+    .card { max-width: 840px; margin: 20px auto 40px; background: rgba(15,23,42,0.9); border: 1px solid rgba(0,245,255,0.25); border-radius: 16px; padding: 32px; box-shadow: 0 12px 36px rgba(0,0,0,0.6); }
+    .seo-crumb { max-width: 840px; margin: 0 auto 12px; font-size: 0.8rem; color: #94a3b8; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .seo-crumb a { color: #38bdf8; text-decoration: none; }
     .btn { display: inline-block; background: #00f5ff; color: #020617; font-weight: 800; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-size: 0.95rem; }
     .checkout-btn { display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 800; padding: 14px 28px; border-radius: 10px; border: none; font-size: 1rem; cursor: pointer; box-shadow: 0 4px 18px rgba(16,185,129,0.4); }
   </style>
 </head>
 <body>
+  <nav class="seo-crumb" aria-label="Breadcrumb">
+    <a href="/">NEXUS Earth AI</a> <span>›</span>
+    <a href="/projetos">100 Projetos</a> <span>›</span>
+    <span style="color:#f8fafc;">${agent.name}</span>
+  </nav>
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
       <span style="font-family:monospace; font-size:0.78rem; color:#00f5ff; background:rgba(0,245,255,0.1); padding:4px 10px; border-radius:6px;">PROJETO #${agent.id} • ${agent.sector.toUpperCase()}</span>

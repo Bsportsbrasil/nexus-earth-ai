@@ -286,6 +286,7 @@ const server = http.createServer(async (req, res) => {
       'Allow: /icon-192.png',
       'Allow: /icon-512.png',
       'Allow: /og-image.png',
+      'Allow: /llms.txt',
       'Allow: /ofertas',
       'Allow: /projetos',
       'Allow: /api/swarm/solution/',
@@ -306,6 +307,41 @@ const server = http.createServer(async (req, res) => {
     ].join('\n');
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     return res.end(robots);
+  }
+
+  // 0b. Official GEO / AI Search Discovery Manifest (/llms.txt — Standard 2026 for ChatGPT, Perplexity, Gemini, Claude)
+  if (req.method === 'GET' && (pathname === '/llms.txt' || pathname === '/llms-full.txt')) {
+    const llmsTxt = [
+      '# NEXUS Earth AI (nexusearthai.com)',
+      '',
+      '> NEXUS Earth AI is a Cooperative Superintelligence platform combining the AURA daily-learning multilingual voice/text companion, Glass-Box mechanistic interpretability, Multi-Agent DAG consensus, scientific GraphRAG, geospatial Earth intelligence, and EU AI Act / LGPD explainability passports.',
+      '',
+      '## Core Public Pages',
+      `- [Home — NEXUS Superintelligence](${origin}/): Platform overview, AURA companion, and live cognitive architecture.`,
+      `- [AURA Live Companion](${origin}/aura): Empathetic multilingual AI assistant (11 languages) with inclusive TEA pedagogy and neural voice.`,
+      `- [NEXUS Earth Geo](${origin}/earth): 3D geospatial intelligence, satellite analysis, solar estimation, and KML/GeoJSON tools.`,
+      `- [Multi-Agent DAG & Consensus](${origin}/agents): Transparent Planner, Critic, Executor, and Verifier agent orchestration.`,
+      `- [Scientific GraphRAG Knowledge](${origin}/knowledge): Hybrid 128D dense vector + property graph grounded in Wikipedia, Crossref DOI, and Europe PMC.`,
+      `- [Technical Guide & Manual](${origin}/guide): Comprehensive documentation of the Glass-Box cooperative superintelligence architecture.`,
+      `- [Research Articles & Proofs](${origin}/articles): Technical papers, mechanistic interpretability, and epistemic alignment articles.`,
+      `- [Formal Mathematical Proofs](${origin}/proofs): Reproducible benchmarks, Shannon entropy bounds, and cooperative release mathematics.`,
+      `- [FAQ](${origin}/faq): Answers on privacy, LGPD, EU AI Act compliance, PWA mobile installation, and AURA capabilities.`,
+      `- [About NEXUS Earth AI](${origin}/about): Mission, inclusive neurodivergent design, and human-in-the-loop governance.`,
+      `- [Aura Intelligence — AI Agency](${origin}/aura-intelligence): Generative Engine Optimization (GEO) and enterprise AI agency solutions.`,
+      `- [NEXUS Solutions — 100 Micro-SaaS Directory](${origin}/projetos): Catalog of 100 specialized B2B AI automation and Micro-SaaS solutions.`,
+      `- [Verified Deals Radar](${origin}/ofertas): Curated Mercado Livre Full deals showcase.`,
+      '',
+      '## Public Technical & Open Telemetry Endpoints',
+      `- [OpenAPI 3.0.3 Spec](${origin}/openapi.json)`,
+      `- [Live Cluster Health](${origin}/api/health)`,
+      `- [Scientific Ablation Benchmark](${origin}/api/benchmark)`,
+      `- [Regulatory XAI Compliance Overview](${origin}/api/explainability/overview)`,
+      `- [Continuous Learning Epistemic Metrics](${origin}/api/learning/metrics)`,
+      `- [XML Sitemap](${origin}/sitemap.xml)`,
+      ''
+    ].join('\n');
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(llmsTxt);
   }
 
   if (req.method === 'GET' && pathname === '/sitemap.xml') {
@@ -363,6 +399,30 @@ const server = http.createServer(async (req, res) => {
     <lastmod>${today}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>${origin}/aura</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>${origin}/agents</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>${origin}/knowledge</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>${origin}/proofs</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>${origin}/faq</loc>
@@ -2764,6 +2824,93 @@ const server = http.createServer(async (req, res) => {
 
     const acceptEncoding = req.headers['accept-encoding'] || '';
     const compressible = ['.html', '.css', '.js', '.json', '.svg', '.xml', '.txt', '.md'].includes(ext);
+
+    // Silicon Valley SSR Dynamic SEO Meta Injection for SPA Routes (prevents duplicate-canonical collapse in Google!)
+    const SPA_SEO_META = {
+      '/aura': {
+        canonical: 'https://nexusearthai.com/aura',
+        title: 'AURA Live — Agente de IA Empática com Voz Neural em 11 Idiomas | NEXUS',
+        desc: 'Converse por voz ou texto com a AURA 24/7: aprendizado contínuo personalizado, pedagogia inclusiva TEA, memória contextual segura e respostas em 11 idiomas.'
+      },
+      '/earth': {
+        canonical: 'https://nexusearthai.com/earth',
+        title: 'NEXUS Earth Geo — Inteligência Geoespacial 3D, Satélite & KML/GeoJSON',
+        desc: 'Explore mapas de satélite 3D, calcule áreas, distâncias, potencial solar e importe ou exporte projetos KML e GeoJSON com inteligência geoespacial soberana.'
+      },
+      '/agents': {
+        canonical: 'https://nexusearthai.com/agents',
+        title: 'Orquestração Multi-Agentes DAG (Planner, Critic, Executor, Verifier) | NEXUS',
+        desc: 'Acompanhe deliberações multi-agentes com transparência Glass-Box, validação epistêmica zero-achismos e consenso auditável em tempo real na plataforma NEXUS.'
+      },
+      '/knowledge': {
+        canonical: 'https://nexusearthai.com/knowledge',
+        title: 'GraphRAG Científico & Vetores 128D em Tempo Real | NEXUS Earth AI',
+        desc: 'Pesquisa semântica híbrida conectada à Wikipedia, Crossref DOI e Europe PMC com grafo de conhecimento interativo e prevenção anti-alucinação.'
+      },
+      '/guide': {
+        canonical: 'https://nexusearthai.com/guide',
+        title: 'Manual Técnico & Guia Oficial da Superinteligência Glass-Box | NEXUS',
+        desc: 'Guia completo de arquitetura do NEXUS Earth AI: interpretabilidade mecanística, GraphRAG, conformidade EU AI Act e LGPD, e inclusão neurodivergente.'
+      },
+      '/articles': {
+        canonical: 'https://nexusearthai.com/articles',
+        title: 'Artigos Científicos & Pesquisas de Superinteligência Cooperativa | NEXUS',
+        desc: 'Leia estudos técnicos sobre alinhamento cooperativo, transparência algorítmica Glass-Box, educação inclusiva TEA e segurança de agentes de IA.'
+      },
+      '/proofs': {
+        canonical: 'https://nexusearthai.com/proofs',
+        title: 'Provas Matemáticas, Benchmarks & Telemetria Reproduzível | NEXUS AI',
+        desc: 'Audite provas formais, limites de entropia de Shannon, benchmarks reproduzíveis e passaportes criptográficos SHA-256 de explicabilidade regulatória.'
+      },
+      '/faq': {
+        canonical: 'https://nexusearthai.com/faq',
+        title: 'Perguntas Frequentes (FAQ) — Privacidade LGPD, Voz e Planos | NEXUS AI',
+        desc: 'Tire dúvidas sobre como funciona a AURA, privacidade zero-dados no celular, conformidade LGPD e EU AI Act, e instalação do app PWA NEXUS.'
+      },
+      '/about': {
+        canonical: 'https://nexusearthai.com/about',
+        title: 'Sobre a NEXUS Earth AI — Superinteligência Ética, Transparente e Inclusiva',
+        desc: 'Conheça a missão da NEXUS Earth AI: construir inteligência artificial auditável, centrada na agência humana e acessível em 11 idiomas.'
+      },
+      '/neural': {
+        canonical: 'https://nexusearthai.com/neural',
+        title: 'Laboratório Neural & Interpretabilidade Mecanística Glass-Box | NEXUS',
+        desc: 'Inspecione mapas de atenção softmax, fluxo residual e ativação de tensores em tempo real na arquitetura aberta da NEXUS Earth AI.'
+      },
+      '/studio': {
+        canonical: 'https://nexusearthai.com/studio',
+        title: 'Estúdio Multimodal, Relatórios Executivos & Automação de Rotinas | NEXUS',
+        desc: 'Gere relatórios executivos estruturados, sínteses visuais vetoriais e agendas inteligentes exportáveis em calendário (.ics) com a suíte NEXUS.'
+      },
+      '/command-center': {
+        canonical: 'https://nexusearthai.com/command-center',
+        title: 'Centro de Comando Cognitivo & Operação Unificada de IA | NEXUS AI',
+        desc: 'Unifique chat com busca na web, automação de tarefas, verificação epistêmica e agentes autônomos em uma única central de produtividade.'
+      }
+    };
+
+    const routeSeo = filePath === '/index.html' ? SPA_SEO_META[pathname] : null;
+    if (routeSeo) {
+      let html = fs.readFileSync(resolvedPath, 'utf8');
+      html = html
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${routeSeo.title}</title>`)
+        .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${routeSeo.desc}" />`)
+        .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${routeSeo.canonical}" />`)
+        .replace(/<link\s+rel="alternate"\s+hreflang="pt-BR"\s+href="[^"]*"\s*\/?>/i, `<link rel="alternate" hreflang="pt-BR" href="${routeSeo.canonical}" />`)
+        .replace(/<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i, `<link rel="alternate" hreflang="x-default" href="${routeSeo.canonical}" />`)
+        .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${routeSeo.canonical}" />`)
+        .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${routeSeo.title}" />`)
+        .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${routeSeo.desc}" />`)
+        .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${routeSeo.title}" />`)
+        .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${routeSeo.desc}" />`);
+      if (acceptEncoding.includes('gzip')) {
+        headers['Content-Encoding'] = 'gzip';
+        res.writeHead(200, headers);
+        return res.end(zlib.gzipSync(Buffer.from(html, 'utf8'), { level: 6 }));
+      }
+      res.writeHead(200, headers);
+      return res.end(html);
+    }
 
     if (compressible && acceptEncoding.includes('gzip')) {
       headers['Content-Encoding'] = 'gzip';
