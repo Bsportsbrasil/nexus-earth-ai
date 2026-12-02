@@ -42,6 +42,7 @@ const WorldOrganismUI = (function () {
       renderCreations();
       renderSavedChatHistory();
       loadAdminTeachings();
+      loadDaemonStatus();
     } catch (e) {
       console.warn('Erro ao carregar organismo:', e.message);
       renderErrorFallbacks(e.message);
@@ -1115,9 +1116,78 @@ ${s.scenarioName}
     }
   }
 
+  function _getAdminAuthHeaders() {
+    const token = (() => { try { return sessionStorage.getItem('nexus_admin_token') || ''; } catch (_) { return ''; } })();
+    const h = { 'Content-Type': 'application/json' };
+    if (token) {
+      h['Authorization'] = 'Bearer ' + token;
+      h['x-nexus-admin-key'] = token;
+    }
+    return h;
+  }
+
+  async function loadDaemonStatus() {
+    try {
+      const r = await fetch('/api/learning/daemon-status');
+      if (!r.ok) return;
+      const d = await r.json();
+      const badge = document.getElementById('daemon-status-badge');
+      const meta = document.getElementById('daemon-status-meta');
+      const toggleBtn = document.getElementById('btn-daemon-toggle');
+      if (badge) {
+        badge.textContent = d.paused ? 'PAUSADO PELA PROPRIETÁRIA' : (d.running ? 'ESTUDANDO AGORA...' : `ATIVO 24/7 (A CADA ${d.intervalHours}H)`);
+        badge.style.color = d.paused ? '#fbbf24' : '#34d399';
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = d.paused ? '▶️ Retomar 24/7' : '⏸️ Pausar 24/7';
+      }
+      if (meta) {
+        const lastTxt = d.lastRunAt ? new Date(d.lastRunAt).toLocaleString('pt-BR') : 'Aguardando 1º ciclo';
+        meta.textContent = `Ciclos: ${d.totalCycles || 0} • Fatos Aprovados: ${d.totalFactsApproved || 0} • Bloqueados: ${d.totalFactsBlocked || 0} • Destilações Anônimas: ${d.totalUserDistillations || 0} • Próximo tema: "${d.nextTopic || '-'}" • Último: ${lastTxt}`;
+      }
+    } catch (_) {}
+  }
+
+  async function runDaemonCycleNow() {
+    const fb = document.getElementById('daemon-feedback');
+    if (fb) fb.innerHTML = '<span style="color:#38bdf8;">⏳ Ingerindo artigos revisados por pares (Wikipedia REST / Crossref DOI / Europe PMC) e validando no Portão Epistêmico...</span>';
+    try {
+      const r = await fetch('/api/admin/learning/run-now', {
+        method: 'POST',
+        headers: _getAdminAuthHeaders(),
+        body: '{}'
+      });
+      const d = await r.json();
+      if (r.ok && d.ok && d.cycle) {
+        if (fb) fb.innerHTML = `<span style="color:#10b981;">✅ Ciclo concluído em "${esc(d.cycle.topic)}": ${d.cycle.papersFetched} artigos • ${d.cycle.factsApproved} fatos aprovados • ${d.cycle.factsBlocked} bloqueados • Grafo: ${d.cycle.graphNodesAfter} nós (SHA-256: ${esc(d.cycle.integritySha256)}).</span>`;
+        await loadDashboard();
+      } else {
+        if (fb) fb.innerHTML = `<span style="color:#fbbf24;">⚠️ ${esc(d.error || d.reason || 'Não foi possível executar agora.')}</span>`;
+      }
+    } catch (e) {
+      if (fb) fb.innerHTML = `<span style="color:#f43f5e;">❌ ${esc(e.message)}</span>`;
+    }
+  }
+
+  async function toggleDaemon() {
+    try {
+      const r = await fetch('/api/admin/learning/toggle', {
+        method: 'POST',
+        headers: _getAdminAuthHeaders(),
+        body: '{}'
+      });
+      if (r.ok) {
+        await loadDaemonStatus();
+      }
+    } catch (_) {}
+  }
+
   return {
     init,
     loadDashboard,
+    loadDaemonStatus,
+    runDaemonCycleNow,
+    toggleDaemon,
     sendMessage,
     sendQuickPrompt,
     cancelCurrentTest,

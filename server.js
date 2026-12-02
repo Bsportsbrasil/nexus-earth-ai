@@ -42,6 +42,7 @@ import { paymentsEngine } from './engine/payments_engine.js';
 import { mlOffersManager } from './engine/ml_offers_manager.js';
 import { cloudDbBridge, writeJsonAtomic } from './engine/storage_adapter.js';
 import { adminVaultConfig } from './engine/admin_vault_config.js';
+import { autonomousLearningDaemon } from './engine/autonomous_learning_daemon.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5173);
@@ -773,6 +774,15 @@ const server = http.createServer(async (req, res) => {
         userMessage: body.message || '',
         agentReply: convRes.reply || ''
       });
+      // Safe Zero-PII anonymized continuous learning distillation
+      try {
+        autonomousLearningDaemon.distillUserInteractionSafely({
+          agentId: convRes.agentId || 'aura',
+          userMessage: body.message || '',
+          agentReply: convRes.reply || '',
+          lang: reqLang
+        });
+      } catch (_) {}
       // Immediately pre-synthesize the first sentence in the ACTIVE LANGUAGE (not hardcoded pt-BR!)
       if (body.voiceEnabled && convRes.voiceText && !process.env.NEXUS_TEST_MODE) {
         const firstSentMatch = convRes.voiceText.match(/[^.!?…]+[.!?…]*/);
@@ -833,6 +843,14 @@ const server = http.createServer(async (req, res) => {
         clientIp
       });
       convRes.quota = quota;
+      try {
+        autonomousLearningDaemon.distillUserInteractionSafely({
+          agentId: convRes.agentId || 'aura',
+          userMessage: body.message || '',
+          agentReply: convRes.reply || '',
+          lang: reqLang
+        });
+      } catch (_) {}
       sendSse('done', convRes);
       return res.end();
     } catch (e) {
@@ -1609,6 +1627,14 @@ const server = http.createServer(async (req, res) => {
           onChunk: (visibleText) => broadcastWs({ type: 'aura_stream', visibleText })
         });
         resCompanion.quota = quota;
+        try {
+          autonomousLearningDaemon.distillUserInteractionSafely({
+            agentId: 'aura_companion',
+            userMessage: body.message || '',
+            agentReply: resCompanion.reply || '',
+            lang: reqLang
+          });
+        } catch (_) {}
         return jsonResponse(res, 200, resCompanion);
       } catch (e) {
         return jsonResponse(res, 423, { error: e.message });
@@ -2122,13 +2148,49 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/learning/')) {
     try {
       if (req.method === 'GET' && pathname === '/api/learning/metrics') {
-        return jsonResponse(res, 200, continuousLearningValidator.getDashboardMetrics());
+        return jsonResponse(res, 200, {
+          ...continuousLearningValidator.getDashboardMetrics(),
+          daemon: autonomousLearningDaemon.getStatus()
+        });
+      }
+      if (req.method === 'GET' && pathname === '/api/learning/daemon-status') {
+        return jsonResponse(res, 200, autonomousLearningDaemon.getStatus());
       }
       if (req.method === 'POST' && pathname === '/api/learning/validate-and-commit') {
         const body = await parseJsonBody(req);
         const evalRes = continuousLearningValidator.evaluateAssertion(body);
         return jsonResponse(res, evalRes.ok ? 200 : 422, evalRes);
       }
+    } catch (e) {
+      return jsonResponse(res, 400, { error: e.message });
+    }
+  }
+
+  // 6k-admin. Owner-Only Control of Autonomous 24/7 Learning Daemon
+  if (pathname === '/api/admin/learning/run-now' && req.method === 'POST') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
+    try {
+      const body = await parseJsonBody(req).catch(() => ({}));
+      const result = await autonomousLearningDaemon.runCycle({
+        trigger: 'CREATOR_MANUAL',
+        customTopic: body.topic || null
+      });
+      return jsonResponse(res, result.ok ? 200 : 409, {
+        ...result,
+        daemon: autonomousLearningDaemon.getStatus()
+      });
+    } catch (e) {
+      return jsonResponse(res, 500, { error: e.message });
+    }
+  }
+
+  if (pathname === '/api/admin/learning/toggle' && req.method === 'POST') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
+    try {
+      const body = await parseJsonBody(req).catch(() => ({}));
+      const nextPaused = typeof body.paused === 'boolean' ? body.paused : !autonomousLearningDaemon.paused;
+      const status = autonomousLearningDaemon.setPaused(nextPaused);
+      return jsonResponse(res, 200, { ok: true, daemon: status });
     } catch (e) {
       return jsonResponse(res, 400, { error: e.message });
     }
@@ -2786,6 +2848,9 @@ graphDB.ingestTopic('Artificial intelligence').catch(() => {});
 
 // Synchronize all registered users into Master C2 Sovereign Engine on startup
 try { c2Engine.syncWithAuthEngine(authEngine); } catch (_) {}
+
+// Start Safe 24/7 Autonomous Scientific Continuous Learning Daemon (Zero-PII, Kill-Switch Subordinated)
+try { autonomousLearningDaemon.startScheduler(); } catch (_) {}
 
 // 24/7 Autonomous Telegram Offer Broadcaster (Active only when configured via Admin Vault Tab 15)
 if (!process.env.NEXUS_TEST_MODE) {
