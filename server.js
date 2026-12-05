@@ -1106,6 +1106,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/c2/human-teachings' && req.method === 'POST') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
     try {
       const body = await parseJsonBody(req);
       const added = agentMemoryStore.addHumanTeaching(body);
@@ -1116,6 +1117,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/c2/human-teachings' && req.method === 'PUT') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
     try {
       const body = await parseJsonBody(req);
       const updated = agentMemoryStore.editHumanTeaching(body);
@@ -1126,6 +1128,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/c2/human-teachings' && req.method === 'DELETE') {
+    if (!isAdminReq(req)) return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY' });
     try {
       const body = await parseJsonBody(req);
       const deleted = agentMemoryStore.deleteHumanTeaching(body.id);
@@ -1919,13 +1922,15 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await parseJsonBody(req);
       const scopedUserId = resolveScopedUserId(req, body);
+      const allowAdminTest = isAdminReq(req) && body.adminTestPix === true;
       const result = await paymentsEngine.createPixCheckout({
         planId: body.planId || 'aura_plus',
         userId: body.userId || scopedUserId,
         payerEmail: body.payerEmail || '',
         payerName: body.payerName || 'Cliente NEXUS',
         productLabel: body.productLabel || '',
-        customAmountBRL: typeof body.amountBRL === 'number' ? body.amountBRL : null,
+        customAmountBRL: allowAdminTest && typeof body.amountBRL === 'number' ? body.amountBRL : null,
+        allowAdminTest,
         origin
       });
       return jsonResponse(res, result.success ? 200 : (result.setupRequired ? 503 : 400), result);
@@ -2025,10 +2030,29 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 6. Gemini LLM Endpoint with Thinking & GraphRAG Grounding (/api/gemini)
+  // 6. Gemini LLM Endpoint with Thinking & GraphRAG Grounding (/api/gemini) — Authenticated / Own-Key Protected
   if (req.method === 'POST' && pathname === '/api/gemini') {
+    const rlGem = checkRateLimit(req, 'gemini', 20);
+    if (!rlGem.allowed) return jsonResponse(res, 429, { error: `Muitas requisições. Aguarde ${rlGem.retryAfterSec}s.` });
     try {
       const body = await parseJsonBody(req);
+      const isCreator = isAdminReq(req);
+      const cookieHeader = String(req.headers['cookie'] || '');
+      const authHeader = req.headers['authorization'] || '';
+      const bearerTok = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const cookieMatch = cookieHeader.match(/(?:^|;\s*)nexus_session=([^;]+)/);
+      const sessTok = bearerTok || (cookieMatch ? decodeURIComponent(cookieMatch[1]) : '');
+      const verifiedUser = sessTok && authEngine.verifySessionToken ? authEngine.verifySessionToken(sessTok) : null;
+      const hasClientOwnKey = Boolean((body.apiKey || '').trim());
+
+      // Never allow unauthenticated anonymous strangers to burn the server's GEMINI_API_KEY via raw /api/gemini proxy!
+      if (!isCreator && !verifiedUser && !hasClientOwnKey) {
+        return jsonResponse(res, 401, {
+          error: 'UNAUTHORIZED_LLM_PROXY',
+          message: 'Faça login na plataforma ou informe sua própria API Key para utilizar o proxy /api/gemini.'
+        });
+      }
+
       if (!body.contents) {
         if (process.env.GEMINI_API_KEY && !securityController.emergencyLockdown && securityController.modules.llm) {
           return jsonResponse(res, 400, { error: 'Missing contents', serverKeyConfigured: true });
@@ -2036,14 +2060,21 @@ const server = http.createServer(async (req, res) => {
         return jsonResponse(res, 503, { error: 'SERVER_KEY_NOT_CONFIGURED' });
       }
       securityController.assertAllowed('llm');
+      const scopedUid = verifiedUser?.user?.id || (isCreator ? 'creator' : 'byok_user');
+      if (!isCreator && !hasClientOwnKey) {
+        const quota = authEngine.checkAndConsumeQuota(scopedUid, false);
+        if (!quota.allowed) {
+          return jsonResponse(res, 402, { error: 'FREE_QUOTA_EXCEEDED', upgradeRequired: true, quota });
+        }
+      }
       const lastUserText = JSON.stringify(body.contents.slice(-1));
       c2Engine.inspectAndFilterRequest({
-        accountId: body.accountId || 'acc_public_live',
+        accountId: scopedUid,
         ip: req.socket.remoteAddress || '127.0.0.1',
         endpoint: '/api/gemini',
         payloadText: lastUserText
       });
-      const apiKey = body.apiKey || process.env.GEMINI_API_KEY;
+      const apiKey = (body.apiKey || '').trim() || process.env.GEMINI_API_KEY;
       if (!apiKey) {
         return jsonResponse(res, 503, { error: 'SERVER_KEY_NOT_CONFIGURED' });
       }
@@ -2100,8 +2131,11 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 6d. Zero-Trust AES-256-GCM Personal Credential Vault & Live Cloud API Dispatch (/api/cloud/vault & /api/cloud/dispatch)
+  // 6d. Zero-Trust AES-256-GCM Personal Credential Vault & Live Cloud API Dispatch — OWNER-ONLY (HTTP 401 unauthenticated)
   if (pathname === '/api/cloud/vault') {
+    if (!isAdminReq(req)) {
+      return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY: Cofre de credenciais restrito exclusivamente à proprietária.' });
+    }
     if (req.method === 'GET') {
       return jsonResponse(res, 200, cloudVault.getMaskedStatus());
     }
@@ -2117,6 +2151,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/cloud/dispatch') {
+    if (!isAdminReq(req)) {
+      return jsonResponse(res, 401, { error: 'UNAUTHORIZED_CREATOR_ONLY: Despacho de mensagens cloud restrito exclusivamente à proprietária.' });
+    }
     try {
       const body = await parseJsonBody(req);
       const { channel, text, taskItem, recipient } = body;

@@ -75,7 +75,8 @@ class SovereignC2Engine {
   }
 
   _getEncryptionKey() {
-    const secret = process.env.NEXUS_ADMIN_KEY || 'NEXUS-SOVEREIGN-2026';
+    if (!this._ephemeralKey) this._ephemeralKey = crypto.randomBytes(32).toString('hex');
+    const secret = (process.env.NEXUS_ADMIN_KEY || process.env.NEXUS_AUTH_SECRET || this._ephemeralKey).trim();
     return crypto.createHash('sha256').update(secret + '_AES256_MASTER_SALT').digest();
   }
 

@@ -1,5 +1,15 @@
+# NOTE: NEXUS Earth AI is a full-stack stateful Node.js 22 server (server.js + WebSockets + 42 backend engines).
+# Static-only hosting on Netlify does NOT run server.js. Deploy via VPS (Node.js + PM2), Docker (Dockerfile),
+# Render (render.yaml), or Railway. If hosting static frontend on Netlify, proxy /api/* to your Node.js backend:
 [build]
   publish = "."
+
+# Uncomment and replace with your live Node.js backend URL if using split static + API deployment:
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR_BACKEND_ORIGIN/api/:splat"
+#   status = 200
+#   force = true
 
 [[redirects]]
   from = "/*"

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test_suite.js"
+    "test": "node test_suite.js && node scripts/security_and_42_engines_test.js"
   },
   "engines": {
     "node": ">=20.0.0"

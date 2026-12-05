@@ -90,10 +90,38 @@ export class PaymentsEngine {
 
   /**
    * Cria cobrança Pix real via Mercado Pago ou Asaas (nunca emite código Pix fictício)
+   * SEGURANÇA ANTI-FRAUDE: o preço é SEMPRE definido exclusivamente pelo catálogo do servidor.
+   * customAmountBRL é IGNORADO para clientes e só permitido quando allowAdminTest=true (tier ADMIN_TEST que nunca ativa planos pagos).
    */
-  async createPixCheckout({ planId = 'aura_plus', userId = '', payerEmail = '', payerName = 'Cliente NEXUS', productLabel = '', customAmountBRL = null, origin = 'https://nexusearthai.com' }) {
-    const plan = COMMERCIAL_PLANS[planId] || COMMERCIAL_PLANS.aura_plus;
-    const amountBRL = (typeof customAmountBRL === 'number' && customAmountBRL >= 1) ? Number(customAmountBRL.toFixed(2)) : plan.amountBRL;
+  async createPixCheckout({ planId = 'aura_plus', userId = '', payerEmail = '', payerName = 'Cliente NEXUS', productLabel = '', customAmountBRL = null, allowAdminTest = false, origin = 'https://nexusearthai.com' }) {
+    let plan = null;
+    let amountBRL = 0;
+
+    if (allowAdminTest === true) {
+      amountBRL = (typeof customAmountBRL === 'number' && customAmountBRL >= 1 && customAmountBRL <= 10)
+        ? Number(customAmountBRL.toFixed(2))
+        : 1.00;
+      plan = {
+        id: 'admin_test_pix',
+        tier: 'ADMIN_TEST',
+        name: 'Teste Administrativo de Liquidação Pix',
+        description: 'Transação administrativa de teste (não ativa assinatura comercial)',
+        amountBRL,
+        durationDays: 0
+      };
+    } else {
+      if (!Object.prototype.hasOwnProperty.call(COMMERCIAL_PLANS, planId)) {
+        return {
+          success: false,
+          error: 'INVALID_PLAN_ID',
+          message: 'Plano comercial inválido.'
+        };
+      }
+      plan = COMMERCIAL_PLANS[planId];
+      // Strictly ignore any client-supplied amountBRL to prevent R$1-for-R$97 forgery!
+      amountBRL = plan.amountBRL;
+    }
+
     const description = (productLabel || plan.name).slice(0, 120);
     const email = (payerEmail || 'cliente@nexusearthai.com').trim();
     const orderId = `nxpay_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
@@ -288,27 +316,39 @@ export class PaymentsEngine {
     const mpToken = (process.env.MP_ACCESS_TOKEN || '').trim();
     const asaasWebhookToken = (process.env.ASAAS_WEBHOOK_TOKEN || '').trim();
 
-    // Case A: Asaas Webhook
+    // Case A: Asaas Webhook (fail-closed token check + timingSafeEqual + amount verification)
     if (body && body.event && body.payment && body.payment.id) {
-      if (asaasWebhookToken && headers['asaas-access-token'] !== asaasWebhookToken) {
+      if (!asaasWebhookToken) {
+        return { ok: false, statusCode: 401, error: 'ASAAS_WEBHOOK_TOKEN_NOT_CONFIGURED' };
+      }
+      const providedTok = String(headers['asaas-access-token'] || '');
+      const bufA = Buffer.from(providedTok);
+      const bufB = Buffer.from(asaasWebhookToken);
+      if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
         return { ok: false, statusCode: 401, error: 'INVALID_ASAAS_WEBHOOK_TOKEN' };
       }
+
       const isPaid = body.event === 'PAYMENT_RECEIVED' || body.event === 'PAYMENT_CONFIRMED';
       const orderId = body.payment.externalReference || '';
       const ord = this.orders.get(orderId) || Array.from(this.orders.values()).find(o => o.providerPaymentId === String(body.payment.id));
       if (ord && isPaid && ord.status !== 'APPROVED') {
+        const paidValue = Number(body.payment.value ?? 0);
+        if (paidValue + 0.01 < Number(ord.amountBRL || 0)) {
+          return { ok: false, statusCode: 400, error: 'AMOUNT_MISMATCH_BLOCKED', expected: ord.amountBRL, paid: paidValue };
+        }
         ord.status = 'APPROVED';
         ord.approvedAt = new Date().toISOString();
         this._save();
-        if (identityAuthEngine && (ord.userId || ord.payerEmail)) {
+        if (ord.tier !== 'ADMIN_TEST' && ord.durationDays > 0 && identityAuthEngine && (ord.userId || ord.payerEmail)) {
           identityAuthEngine.activateUserPlan({ userId: ord.userId, email: ord.payerEmail, tier: ord.tier, durationDays: ord.durationDays, paymentOrderId: ord.orderId });
+          return { ok: true, statusCode: 200, activated: true, orderId: ord.orderId, tier: ord.tier };
         }
-        return { ok: true, statusCode: 200, activated: true, orderId: ord.orderId, tier: ord.tier };
+        return { ok: true, statusCode: 200, activated: false, adminTestConfirmed: ord.tier === 'ADMIN_TEST', orderId: ord.orderId };
       }
       return { ok: true, statusCode: 200, activated: false };
     }
 
-    // Case B: Mercado Pago Webhook (always re-verify payment status directly via MP API!)
+    // Case B: Mercado Pago Webhook (always re-verify payment status & paid amount directly via MP API!)
     const mpPaymentId = body?.data?.id || body?.id || '';
     if (mpPaymentId && mpToken) {
       try {
@@ -323,13 +363,18 @@ export class PaymentsEngine {
         const orderId = payment.external_reference || '';
         const ord = this.orders.get(orderId) || Array.from(this.orders.values()).find(o => o.providerPaymentId === String(mpPaymentId));
         if (ord && payment.status === 'approved' && ord.status !== 'APPROVED') {
+          const paidAmount = Number(payment.transaction_amount ?? 0);
+          if (paidAmount + 0.01 < Number(ord.amountBRL || 0)) {
+            return { ok: false, statusCode: 400, error: 'AMOUNT_MISMATCH_BLOCKED', expected: ord.amountBRL, paid: paidAmount };
+          }
           ord.status = 'APPROVED';
           ord.approvedAt = new Date().toISOString();
           this._save();
-          if (identityAuthEngine && (ord.userId || ord.payerEmail)) {
+          if (ord.tier !== 'ADMIN_TEST' && ord.durationDays > 0 && identityAuthEngine && (ord.userId || ord.payerEmail)) {
             identityAuthEngine.activateUserPlan({ userId: ord.userId, email: ord.payerEmail, tier: ord.tier, durationDays: ord.durationDays, paymentOrderId: ord.orderId });
+            return { ok: true, statusCode: 200, activated: true, orderId: ord.orderId, tier: ord.tier };
           }
-          return { ok: true, statusCode: 200, activated: true, orderId: ord.orderId, tier: ord.tier };
+          return { ok: true, statusCode: 200, activated: false, adminTestConfirmed: ord.tier === 'ADMIN_TEST', orderId: ord.orderId };
         }
         return { ok: true, statusCode: 200, activated: false, mpStatus: payment.status };
       } catch (err) {

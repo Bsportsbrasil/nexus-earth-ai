@@ -115,10 +115,12 @@ async function runTests() {
   assert.ok(teaRes.content.includes('História Social') || teaRes.content.length > 100, 'TEA Ludic Literature generation failed');
   console.log(`✓ Layer 8: Cooperative Controlled Release Gate & TEA Inclusive Pedagogy verified (${gateEval.releaseGate}, ${gateEval.sustainability.requestJoules}J)`);
 
-  // 9. Test Sovereign Security Controller, Owner-Only Admin Auth & Master AI Kill-Switch
+  // 9. Test Owner-Only Security Governance Plane & Master Kill-Switch (Fail-Closed, Zero Hardcoded Defaults)
+  const testAdminPass = (process.env.NEXUS_ADMIN_KEY || `TEST_EPHEMERAL_${Date.now()}`).trim();
+  process.env.NEXUS_ADMIN_KEY = testAdminPass;
   const badAuth = securityController.login('wrong-key');
   assert.equal(badAuth, null, 'Security controller accepted invalid passkey');
-  const validToken = securityController.login(process.env.NEXUS_ADMIN_KEY || 'NEXUS-SOVEREIGN-2026');
+  const validToken = securityController.login(testAdminPass);
   assert.ok(typeof validToken === 'string' && validToken.length === 64, 'Security controller failed to issue admin session token');
   assert.equal(securityController.verifyAdminToken(validToken), true, 'Admin Bearer token verification failed');
 

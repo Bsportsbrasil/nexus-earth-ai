@@ -18,13 +18,17 @@ class SecurityGovernanceController {
     };
     this.blockedAttempts = 0;
     this.activeSessions = new Map(); // token -> expiresAt
+    this._ephemeralFallbackKey = crypto.randomBytes(32).toString('hex');
     this.securityEvents = [
       { timestamp: Date.now(), event: 'SECURITY_GOVERNANCE_INITIALIZED', status: 'ARMED_SAFE' }
     ];
   }
 
   _getAdminSecret() {
-    return (process.env.NEXUS_ADMIN_KEY || 'NEXUS-SOVEREIGN-2026').trim();
+    const configured = (process.env.NEXUS_ADMIN_KEY || '').trim();
+    if (configured) return configured;
+    // Fail-closed: never fall back to a hardcoded default password in production!
+    return this._ephemeralFallbackKey;
   }
 
   _log(event, details = '') {

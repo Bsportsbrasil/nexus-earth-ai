@@ -1576,8 +1576,8 @@ const NexusMobile = (function () {
     const killBtn = document.getElementById('btn-killswitch');
 
     function checkPass() {
-      const saved = localStorage.getItem('nexus_admin_key');
-      if (saved === 'NEXUS-SOVEREIGN-2026') {
+      const savedToken = sessionStorage.getItem('nexus_admin_token') || '';
+      if (savedToken) {
         if (gate) gate.style.display = 'none';
         if (cockpit) cockpit.style.display = 'block';
         initHumanTeachingsSupervisor();
@@ -1677,14 +1677,26 @@ const NexusMobile = (function () {
     }
 
     if (unlockBtn && passkey) {
-      unlockBtn.addEventListener('click', () => {
+      unlockBtn.addEventListener('click', async () => {
         triggerHaptic(20);
         const val = passkey.value.trim();
-        if (val === 'NEXUS-SOVEREIGN-2026') {
-          localStorage.setItem('nexus_admin_key', val);
-          checkPass();
-        } else {
-          alert('Chave mestra soberana inválida.');
+        if (!val) return;
+        try {
+          const r = await fetch('/api/security/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ passkey: val })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.token) {
+            sessionStorage.setItem('nexus_admin_token', d.token);
+            passkey.value = '';
+            checkPass();
+          } else {
+            alert('Chave mestra soberana inválida.');
+          }
+        } catch (_) {
+          alert('Falha de autenticação com o servidor.');
         }
       });
     }
@@ -1710,7 +1722,7 @@ const NexusMobile = (function () {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + (localStorage.getItem('nexus_admin_key') || 'NEXUS-SOVEREIGN-2026')
+              'Authorization': 'Bearer ' + (sessionStorage.getItem('nexus_admin_token') || '')
             },
             body: JSON.stringify({ message: msg })
           });

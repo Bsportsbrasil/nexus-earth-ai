@@ -1,0 +1,21 @@
+# Render.com Full-Stack Node.js Deployment Blueprint for NEXUS Earth AI
+# Use this (or Docker / VPS Hostinger / Railway) so the complete Node.js 22 backend (server.js, WebSockets, 42 engines) runs natively.
+services:
+  - type: web
+    name: nexus-earth-ai
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5173"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NEXUS_ADMIN_KEY
+        sync: false
+      - key: NEXUS_AUTH_SECRET
+        generateValue: true

@@ -27,7 +27,7 @@ export class SupabaseSpatialRAG {
   constructor(options = {}) {
     this.supabaseUrl = process.env.SUPABASE_URL || options.supabaseUrl || '';
     this.supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || options.supabaseKey || '';
-    this.adminKey = process.env.NEXUS_ADMIN_KEY || 'NEXUS-SOVEREIGN-2026';
+    this.adminKey = (process.env.NEXUS_ADMIN_KEY || process.env.NEXUS_AUTH_SECRET || crypto.randomBytes(32).toString('hex')).trim();
     
     // Master Encryption Key for E2EE (derived from admin key + salt)
     this.masterSalt = crypto.createHash('sha256').update('NEXUS-SPATIAL-RAG-SALT-2026').digest();

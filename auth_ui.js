@@ -401,7 +401,7 @@ const AuthUI = (function () {
       }
       const resetStep = document.getElementById('rec-reset-step');
       if (resetStep) resetStep.style.display = 'flex';
-      setFeedback(`✓ Código gerado: ${d.code} (Em produção real seria enviado ao e-mail). Digite abaixo.`);
+      setFeedback(d.message || '✓ Se o e-mail estiver cadastrado, o código de recuperação foi emitido com segurança. Digite o código recebido abaixo.');
     } catch (e) {
       setFeedback('Erro: ' + e.message, true);
     }
@@ -420,7 +420,7 @@ const AuthUI = (function () {
       const r = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code, newPassword })
+        body: JSON.stringify({ email, recoveryCode: code, newPassword })
       });
       const d = await r.json();
       if (!r.ok) {

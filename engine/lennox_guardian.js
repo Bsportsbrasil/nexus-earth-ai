@@ -218,15 +218,19 @@ export class LennoxSovereignGuardian {
     if (this.ownerDocuments.length > 120) this.ownerDocuments.pop();
     this._save();
 
-    // Record in the Master C2 Immutable SHA-256 Merkle Audit Ledger
-    c2Engine._appendAudit(
-      'LENNOX_SOVEREIGN_GUARDIAN',
-      'AUTONOMOUS_GOVERNANCE_CORE',
-      `LENNOX_${type}`,
-      `${accountId}/${agentId}`,
-      `[${docId}] ${title} — ${summary}`,
-      type.includes('BLOQUEIO') || type.includes('EMERGENCIA') ? 'CRITICAL' : 'INFO'
-    );
+    // Record in the Master C2 Immutable SHA-256 Merkle Audit Ledger (guarded for fresh-boot circular ESM init)
+    try {
+      if (c2Engine && typeof c2Engine._appendAudit === 'function') {
+        c2Engine._appendAudit(
+          'LENNOX_SOVEREIGN_GUARDIAN',
+          'AUTONOMOUS_GOVERNANCE_CORE',
+          `LENNOX_${type}`,
+          `${accountId}/${agentId}`,
+          `[${docId}] ${title} — ${summary}`,
+          type.includes('BLOQUEIO') || type.includes('EMERGENCIA') ? 'CRITICAL' : 'INFO'
+        );
+      }
+    } catch (_) {}
 
     broker.publish('lennox.owner_document.created', doc);
     return doc;

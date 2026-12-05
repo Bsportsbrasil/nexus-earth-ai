@@ -22,15 +22,18 @@ const IDENTITY_STORE_PATH = path.join(__dirname, '..', 'data', 'users_identity.e
  */
 export class IdentityAuthEngine {
   constructor() {
-    this.signingSecret = process.env.NEXUS_AUTH_SECRET || process.env.NEXUS_ADMIN_KEY || 'NEXUS-ZERO-TRUST-IDENTITY-SECRET-2026';
+    this.signingSecret = process.env.NEXUS_AUTH_SECRET || process.env.NEXUS_ADMIN_KEY || crypto.randomBytes(48).toString('hex');
     this.usersByEmail = new Map(); // email -> UserRecord
     this.usersById = new Map();    // userId -> UserRecord
     this.sessions = new Map();     // sessionId -> SessionRecord
     this.failedAttempts = new Map(); // email/ip -> { count, lockedUntil }
-    this.recoveryTokens = new Map(); // tokenHash -> { userId, expiresAt }
+    this.recoveryTokens = new Map(); // tokenHash -> { userId, email, expiresAt, attempts }
+    this._testRecoveryCodes = new Map(); // Strictly populated ONLY in NEXUS_TEST_MODE=1
 
     this._loadEncryptedStore();
-    this._seedDefaultDemoUserIfEmpty();
+    if (process.env.NEXUS_SEED_DEMO_USER === '1' || process.env.NEXUS_TEST_MODE === '1') {
+      this._seedDefaultDemoUserIfEmpty();
+    }
   }
 
   _deriveVaultKey(saltBuf) {
@@ -412,39 +415,92 @@ export class IdentityAuthEngine {
     this._saveEncryptedStore();
     return {
       user: this._sanitizeUser(user),
-      mfaPinPreview: user.mfaEnabled ? user.mfaPin : null
+      mfaPinPreview: toggleMfa === true ? user.mfaPin : null
     };
   }
 
   /**
-   * 5. Cryptographic Password Recovery Flow
+   * 5. Cryptographic Password Recovery Flow (Zero Code Leak + Anti-Enumeration + Brute-Force Protection)
    */
   requestPasswordRecovery(email) {
     const cleanEmail = String(email || '').trim().toLowerCase();
+    const neutralResponse = {
+      ok: true,
+      email: cleanEmail,
+      expiresInMinutes: 15,
+      delivery: 'OUT_OF_BAND',
+      message: 'Se o e-mail estiver cadastrado, um código criptográfico de uso único foi emitido fora de banda.'
+    };
+
     const user = this.usersByEmail.get(cleanEmail);
     if (!user) {
-      throw new Error('E-mail não localizado na base de usuários.');
+      return neutralResponse;
     }
-    const rawCode = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Invalidate any previous active recovery tokens for this email
+    for (const [h, rec] of this.recoveryTokens.entries()) {
+      if (rec.email === cleanEmail) this.recoveryTokens.delete(h);
+    }
+
+    const rawCode = String(crypto.randomInt(100000, 1000000));
     const tokenHash = crypto.createHash('sha256').update(`${cleanEmail}:${rawCode}`).digest('hex');
     this.recoveryTokens.set(tokenHash, {
       userId: user.id,
       email: cleanEmail,
-      expiresAt: Date.now() + 15 * 60 * 1000 // 15 minutes
+      expiresAt: Date.now() + 15 * 60 * 1000,
+      attempts: 0
     });
+
+    if (process.env.NEXUS_TEST_MODE === '1') {
+      this._testRecoveryCodes.set(cleanEmail, rawCode);
+    }
+
+    // Optional real out-of-band delivery webhook (SMTP/Resend/Postmark bridge)
+    const deliveryWebhook = (process.env.RECOVERY_WEBHOOK_URL || '').trim();
+    if (deliveryWebhook && !process.env.NEXUS_TEST_MODE) {
+      fetch(deliveryWebhook, {
+        method: 'POST',
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(process.env.RECOVERY_WEBHOOK_SECRET ? { Authorization: `Bearer ${process.env.RECOVERY_WEBHOOK_SECRET}` } : {})
+        },
+        body: JSON.stringify({ email: cleanEmail, recoveryCode: rawCode, expiresInMinutes: 15 })
+      }).catch(() => {});
+    }
+
     broker.publish('auth.password.recovery_requested', { userId: user.id, email: cleanEmail });
-    return {
-      email: cleanEmail,
-      recoveryCode: rawCode,
-      expiresInMinutes: 15
-    };
+    // NEVER return recoveryCode in HTTP response!
+    return neutralResponse;
   }
 
-  resetPasswordWithCode({ email, recoveryCode, newPassword }) {
+  _peekRecoveryCodeForTest(email) {
+    if (process.env.NEXUS_TEST_MODE !== '1') return null;
+    return this._testRecoveryCodes.get(String(email || '').trim().toLowerCase()) || null;
+  }
+
+  resetPasswordWithCode({ email, recoveryCode, code, newPassword }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const tokenHash = crypto.createHash('sha256').update(`${cleanEmail}:${String(recoveryCode || '').trim()}`).digest('hex');
+    const providedCode = String(recoveryCode || code || '').trim();
+    const lockKey = `rec:${cleanEmail}`;
+    const attempt = this.failedAttempts.get(lockKey);
+    if (attempt && attempt.lockedUntil && Date.now() < attempt.lockedUntil) {
+      throw new Error('Muitas tentativas inválidas de recuperação. Aguarde antes de tentar novamente.');
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(`${cleanEmail}:${providedCode}`).digest('hex');
     const rec = this.recoveryTokens.get(tokenHash);
     if (!rec || Date.now() > rec.expiresAt) {
+      const nextCount = (attempt?.count || 0) + 1;
+      this.failedAttempts.set(lockKey, {
+        count: nextCount,
+        lockedUntil: nextCount >= 5 ? Date.now() + 15 * 60 * 1000 : 0
+      });
+      if (nextCount >= 5) {
+        for (const [h, r] of this.recoveryTokens.entries()) {
+          if (r.email === cleanEmail) this.recoveryTokens.delete(h);
+        }
+      }
       throw new Error('Código de recuperação inválido ou expirado.');
     }
     if (!newPassword || String(newPassword).length < 6) {
@@ -457,6 +513,8 @@ export class IdentityAuthEngine {
     user.passwordSalt = salt;
     user.passwordHash = hash;
     this.recoveryTokens.delete(tokenHash);
+    this.failedAttempts.delete(lockKey);
+    this._testRecoveryCodes.delete(cleanEmail);
     this.logoutAllDevices(user.id);
     this._saveEncryptedStore();
     return { ok: true, email: user.email };

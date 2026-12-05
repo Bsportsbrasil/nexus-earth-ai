@@ -83,9 +83,14 @@ window.Gemini = {
         if (msg.type === 'chat_answer' && onChunk) onChunk(msg.fullAnswer);
       });
       try {
+        const authHeaders = { 'Content-Type': 'application/json' };
+        try {
+          const tok = sessionStorage.getItem('nexus_admin_token') || localStorage.getItem('nexus_session_token') || '';
+          if (tok) authHeaders['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
         const resp = await fetch('/api/gemini', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({
             contents,
             systemInstruction,

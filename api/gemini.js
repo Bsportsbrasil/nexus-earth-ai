@@ -27,6 +27,18 @@ export default async function handler(req, res) {
   }
 
   const { contents, systemInstruction, apiKey: clientKey } = req.body || {};
+  const proxyToken = (process.env.GEMINI_PROXY_TOKEN || process.env.NEXUS_ADMIN_KEY || '').trim();
+  const authHeader = String(req.headers['authorization'] || '');
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const authorizedProxy = Boolean(proxyToken && bearer && bearer === proxyToken);
+
+  // Never expose an open unauthenticated server-key proxy!
+  if (!clientKey && !authorizedProxy) {
+    return res.status(401).json({
+      error: 'UNAUTHORIZED_LLM_PROXY',
+      message: 'Informe sua própria API Key ou um token Bearer autorizado para utilizar o endpoint serverless.'
+    });
+  }
   const apiKey = clientKey || process.env.GEMINI_API_KEY;
 
   if (!contents) {

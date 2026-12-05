@@ -465,12 +465,17 @@ const AssistantStudio = (function () {
       };
       const statusMsg = document.getElementById('vault-status-msg');
       try {
+        const admTok = (() => { try { return sessionStorage.getItem('nexus_admin_token') || ''; } catch (_) { return ''; } })();
+        const hdrs = { 'Content-Type': 'application/json' };
+        if (admTok) hdrs['Authorization'] = 'Bearer ' + admTok;
         const r = await fetch('/api/cloud/vault', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: hdrs,
           body: JSON.stringify(payload)
         });
-        if (r.ok) {
+        if (r.status === 401) {
+          if (statusMsg) statusMsg.textContent = '🔒 Acesso restrito: autentique-se primeiro no Painel Admin C2 (/admin.html) para gravar no Cofre.';
+        } else if (r.ok) {
           ['vault-gcal-token', 'vault-tg-token', 'vault-wa-token'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';

@@ -188,7 +188,8 @@ window.ActivationAdminUI = (function () {
       const r = await adminFetch('/api/payments/create-checkout', {
         method: 'POST',
         body: JSON.stringify({
-          planId: 'aura_plus',
+          planId: 'admin_test_pix',
+          adminTestPix: true,
           amountBRL: 1.00,
           payerEmail: 'teste@nexusearthai.com',
           productLabel: 'Teste Real de Liquidação Pix NEXUS (R$ 1,00)'
