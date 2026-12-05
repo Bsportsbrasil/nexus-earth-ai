@@ -1,7 +1,7 @@
 {
   "appId": "com.nexusearthai.app",
   "appName": "NEXUS AI",
-  "webDir": "public",
+  "webDir": ".",
   "server": {
     "url": "https://nexusearthai.com/mobile",
     "cleartext": false

@@ -50,9 +50,19 @@ const CompanionUI = (function () {
    * Prioritizes Cloud/Neural Online voices (Francisca Natural, Thalita Natural, Google PT-BR, Luciana)
    * and avoids old metallic desktop SAPI voices whenever a neural voice exists.
    */
-  function pickGentleHumanizedVoice() {
+  function pickGentleHumanizedVoice(langCode = null) {
     if (!cachedVoices.length && 'speechSynthesis' in window) {
       cachedVoices = window.speechSynthesis.getVoices() || [];
+    }
+    const targetLang = (langCode || (window.I18nEngine && window.I18nEngine.currentLang) || 'pt').toLowerCase().slice(0, 2);
+    if (targetLang !== 'pt') {
+      // Prefer a gentle/neural voice in the reply language; fall back to any
+      // voice of that language, then to any available voice.
+      const langVoices = cachedVoices.filter(v => (v.lang || '').toLowerCase().startsWith(targetLang));
+      const pool = langVoices.length ? langVoices : cachedVoices;
+      return pool.find(v => /natural|neural|online/i.test(v.name || '')) ||
+        pool.find(v => /female|feminina/i.test(v.name || '')) ||
+        pool[0] || cachedVoices[0] || null;
     }
     const ptVoices = cachedVoices.filter(v => /pt[-_]?br|portugu/i.test(v.lang + ' ' + v.name));
     const preferredPatterns = [
@@ -133,7 +143,7 @@ const CompanionUI = (function () {
    * Speaks AURA's response with natural, gentle human prosody and automatically
    * resumes hands-free microphone listening the moment she finishes speaking.
    */
-  function speakAura(text, onDoneSpeaking, emotionProfile = null) {
+  function speakAura(text, onDoneSpeaking, emotionProfile = null, replyLang = null) {
     const orb = document.getElementById('aura-orb');
     const stateLabel = document.getElementById('aura-state-label');
 
@@ -153,6 +163,7 @@ const CompanionUI = (function () {
 
       VoiceEngine.speak(text, {
         persona: 'aura',
+        lang: replyLang || (window.I18nEngine && window.I18nEngine.currentLang) || null,
         rate: Math.min(1.2, Math.max(0.85, (emotionProfile?.rate || 0.98) * userCadence)),
         pitch: emotionProfile?.pitch || 1.01,
         onDone: () => {
@@ -187,7 +198,7 @@ const CompanionUI = (function () {
 
     isAuraSpeaking = true;
     lastAuraSpokenText = clean.toLowerCase();
-    const voice = pickGentleHumanizedVoice();
+    const voice = pickGentleHumanizedVoice(replyLang);
     const targetRate = Math.min(1.8, Math.max(0.6, (emotionProfile?.rate || 1.0) * userCadence));
     const targetPitch = emotionProfile?.pitch || 1.03;
 
@@ -218,7 +229,7 @@ const CompanionUI = (function () {
       }
 
       const u = new SpeechSynthesisUtterance(phrase);
-      const tLang = window.I18nEngine ? I18nEngine.currentLang : 'pt';
+      const tLang = (replyLang || (window.I18nEngine ? I18nEngine.currentLang : 'pt')).toLowerCase().slice(0, 2);
       u.lang = tLang === 'en' ? 'en-US' :
                tLang === 'es' ? 'es-ES' :
                tLang === 'fr' ? 'fr-FR' :
@@ -315,6 +326,16 @@ const CompanionUI = (function () {
       });
 
       const data = await resp.json();
+      if (data && typeof data.lang === 'string') {
+        const replyLangCode = data.lang.toLowerCase().slice(0, 2);
+        const knownLangs = ['pt', 'en', 'es', 'fr', 'de', 'it', 'zh', 'ja', 'ar', 'ru', 'hi'];
+        if (knownLangs.includes(replyLangCode) && replyLangCode !== currentActiveLang) {
+          try { localStorage.setItem('nexus_lang', replyLangCode); } catch (_) {}
+          if (window.I18nEngine && window.I18nEngine.applyLanguage) {
+            try { window.I18nEngine.applyLanguage(replyLangCode); } catch (_) {}
+          }
+        }
+      }
       if (resp.status === 402 && data.upgradeRequired) {
         isProcessingTurn = false;
         if (orb) orb.classList.remove('speaking');
@@ -356,7 +377,7 @@ const CompanionUI = (function () {
         } else if (stateLabel) {
           stateLabel.textContent = `Sincronizada com ${data.memory?.userName || userName} (${getClientTemporal().localeTime}) ✨`;
         }
-      }, data.emotionProfile);
+      }, data.emotionProfile, data.lang);
     } catch (e) {
       isProcessingTurn = false;
       if (orb) orb.classList.remove('speaking');

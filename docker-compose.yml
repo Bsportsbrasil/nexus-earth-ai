@@ -1,3 +1,5 @@
+# Secrets (NEO4J_PASSWORD, GF_SECURITY_ADMIN_PASSWORD, GEMINI_API_KEY) come
+# from the environment / a local .env file - never hardcode them here.
 version: "3.9"
 
 services:
@@ -10,6 +12,10 @@ services:
       - NODE_ENV=production
       - PORT=5173
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - NEXUS_ADMIN_KEY=${NEXUS_ADMIN_KEY:-}
+      - NEXUS_AUTH_SECRET=${NEXUS_AUTH_SECRET:-}
+      - NEXUS_VAULT_SECRET=${NEXUS_VAULT_SECRET:-}
+      - ASAAS_WEBHOOK_TOKEN=${ASAAS_WEBHOOK_TOKEN:-}
       - NEO4J_URI=bolt://neo4j:7687
     volumes:
       - nexus-graph-data:/app/data
@@ -36,7 +42,7 @@ services:
       - "7474:7474"
       - "7687:7687"
     environment:
-      - NEO4J_AUTH=neo4j/nexus_superintelligence
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
     volumes:
       - nexus-neo4j-data:/data
     restart: unless-stopped
@@ -58,7 +64,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=nexus_admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
     depends_on:
       - prometheus
     restart: unless-stopped

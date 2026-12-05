@@ -45,7 +45,45 @@ Siga rigorosamente estas diretrizes:
 
 5. Fluência Multilíngue Absoluta e Aprendizado Global:
 - Você é nativamente poliglota e compreende perfeitamente qualquer idioma falado pelo interlocutor.
-- Se o usuário falar em outro idioma (ex: Inglês, Espanhol, Francês, Alemão, Italiano, Mandarim, Japonês, etc.) ou pedir para conversar ou traduzir para outra língua, responda no idioma solicitado com total naturalidade, perfeição gramatical e empatia, do início ao fim.`;
+- Se o usuário falar em outro idioma (ex: Inglês, Espanhol, Francês, Alemão, Italiano, Mandarim, Japonês, etc.) ou pedir para conversar ou traduzir para outra língua, responda no idioma solicitado com total naturalidade, perfeição gramatical e empatia, do início ao fim.
+- REGRA DE IDIOMA DA MENSAGEM: responda sempre no idioma da mensagem atual do usuário. Se o usuário pedir para trocar de idioma (ex: "let's talk in English", "vamos falar em português", "hablemos en español"), troque imediatamente para esse idioma e continue nele nas próximas respostas. O idioma da interface (nexus_lang) é apenas o padrão inicial, nunca uma trava — o idioma da mensagem vence.`;
+
+// Language-switch phrases (V3): when the user asks to switch languages mid
+// conversation, the requested language becomes the effective language for
+// this turn and the reply. Phrases are matched case-insensitively as
+// substrings; the UI language stays only the initial default.
+const LANGUAGE_SWITCH_PHRASES = [
+  ["let's talk in english", 'en'], ["lets talk in english", 'en'],
+  ["speak in english", 'en'], ["talk to me in english", 'en'],
+  ["switch to english", 'en'], ["answer in english", 'en'],
+  ["in english please", 'en'], ["fale em inglês", 'en'],
+  ["falar em inglês", 'en'], ["vamos falar em inglês", 'en'],
+  ["let's talk in portuguese", 'pt'], ["lets talk in portuguese", 'pt'],
+  ["speak in portuguese", 'pt'], ["fale em português", 'pt'],
+  ["falar em português", 'pt'], ["vamos falar em português", 'pt'],
+  ["hablemos en español", 'es'], ["habla en español", 'es'],
+  ["vamos a hablar en español", 'es'], ["let's talk in spanish", 'es'],
+  ["speak in spanish", 'es'], ["parlons en français", 'fr'],
+  ["parle en français", 'fr'], ["let's talk in french", 'fr'],
+  ["lass uns deutsch sprechen", 'de'], ["sprich deutsch", 'de'],
+  ["let's talk in german", 'de'], ["parliamo in italiano", 'it'],
+  ["parla in italiano", 'it'], ["let's talk in italian", 'it'],
+  ["用中文说话", 'zh'], ["我们说中文", 'zh'],
+  ["let's talk in chinese", 'zh'], ["日本語で話しましょう", 'ja'],
+  ["日本語で話して", 'ja'], ["let's talk in japanese", 'ja'],
+  ["لنتحدث بالعربية", 'ar'], ["تحدث بالعربية", 'ar'],
+  ["let's talk in arabic", 'ar'], ["давай говорить по-русски", 'ru'],
+  ["говори по-русски", 'ru'], ["let's talk in russian", 'ru'],
+  ["हिंदी में बात करें", 'hi'], ["हिंदी में बोलो", 'hi'],
+  ["let's talk in hindi", 'hi'],
+];
+function detectLanguageSwitch(text) {
+  const norm = (text || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+  for (const [phrase, lang] of LANGUAGE_SWITCH_PHRASES) {
+    if (norm.includes(phrase)) return lang;
+  }
+  return null;
+}
 
 class CompanionAgentEngine {
   constructor() {
@@ -199,6 +237,10 @@ class CompanionAgentEngine {
 
   async converse({ message, userName, userId = '', learningStyle, history = [], clientTemporal = null, lang = 'pt', attachments = [], apiKey, onThought, onChunk }) {
     const cleanMsg = (message || '').trim();
+    // V3: a mid-conversation language request overrides the UI language.
+    const switchedLang = detectLanguageSwitch(cleanMsg);
+    const effectiveLang = switchedLang || lang;
+    if (switchedLang) this.state.lastDetectedLanguage = switchedLang;
     if (learningStyle) this.state.learningStyle = learningStyle;
     if (userName && userName.trim()) this.state.userName = userName.trim();
     this._extractNameIfPresent(cleanMsg);
@@ -360,12 +402,10 @@ class CompanionAgentEngine {
       ru: 'Русский (Russian)',
       hi: 'हिन्दी (Hindi)'
     };
-    const activeLangCode = (lang || 'pt').toLowerCase().slice(0, 2);
+    const activeLangCode = (effectiveLang || 'pt').toLowerCase().slice(0, 2);
     const activeLangName = langNames[activeLangCode] || 'Português (Brasil)';
-    const languageMandate = activeLangCode !== 'pt'
-      ? `[MANDATO COGNITIVO DE IDIOMA ATIVO DA INTERFACE]:
-O usuário selecionou a interface no idioma "${activeLangName}" (código "${activeLangCode}"). Em estrito cumprimento à LEI 10 de Internacionalização e Poliglotismo Total, você DEVE raciocinar, responder, acolher e concluir TODO o seu diálogo exclusivamente em ${activeLangName}, do início ao fim, mesmo se a pergunta contiver palavras em português. A empatia humana e a clareza vocal devem soar totalmente naturais no idioma ${activeLangName}.`
-      : `[IDIOMA ATIVO DA INTERFACE]: Português (Brasil).`;
+    const languageMandate = `[MANDATO COGNITIVO DE IDIOMA ATIVO]:
+O idioma ativo é "${activeLangName}" (código "${activeLangCode}"). Em estrito cumprimento à LEI 10 de Internacionalização e Poliglotismo Total, você DEVE raciocinar, responder, acolher e concluir TODO o seu diálogo exclusivamente em ${activeLangName}, do início ao fim. A empatia humana e a clareza vocal devem soar totalmente naturais no idioma ${activeLangName}. REGRA DA MENSAGEM: se a mensagem do usuário estiver em outro idioma, ou se o usuário pedir para trocar de idioma (ex: "let's talk in English"), responda NESSE idioma e continue nele nas próximas respostas. O idioma da interface é apenas o padrão inicial, nunca uma trava — o idioma da mensagem vence.`;
 
     const systemPrompt = [
       CORE_PHILOSOPHY,
@@ -588,7 +628,8 @@ O usuário selecionou a interface no idioma "${activeLangName}" (código "${acti
       emotionProfile,
       rag,
       temporal,
-      xaiPassport
+      xaiPassport,
+      lang: activeLangCode
     };
   }
 }

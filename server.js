@@ -58,6 +58,40 @@ const LANG_TO_NAME = {
   it: 'Italian', zh: 'Mandarin Chinese', ja: 'Japanese', ar: 'Arabic', ru: 'Russian', hi: 'Hindi'
 };
 
+// Voice selection table (config only): persona + language -> Gemini prebuilt
+// voiceName. AURA is warm/female by default; the supervisor is calm/male.
+// A caller may request a specific voice with ?voice= / { voice } — it is only
+// honored when it is on the allowlist below (no arbitrary voice names).
+const VOICE_BY_PERSONA_LANG = {
+  aura: {
+    pt: 'Leda', en: 'Aoede', es: 'Callirrhoe', fr: 'Laomedeia', de: 'Erinome',
+    it: 'Autonoe', zh: 'Zephyr', ja: 'Kore', ar: 'Sulafat', ru: 'Algieba', hi: 'Pulcherrima'
+  },
+  supervisor: {
+    pt: 'Charon', en: 'Orus', es: 'Enceladus', fr: 'Puck', de: 'Fenrir',
+    it: 'Umbriel', zh: 'Zephyr', ja: 'Kore', ar: 'Sulafat', ru: 'Algieba', hi: 'Pulcherrima'
+  }
+};
+const ALLOWED_GEMINI_VOICES = new Set([
+  'Leda', 'Charon', 'Aoede', 'Callirrhoe', 'Laomedeia', 'Erinome', 'Autonoe',
+  'Zephyr', 'Kore', 'Sulafat', 'Algieba', 'Pulcherrima', 'Orus', 'Enceladus',
+  'Puck', 'Fenrir', 'Umbriel', 'Achird', 'Algenib', 'Alnilam', 'Despina',
+  'Gacrux', 'Iapetus', 'Rasalgethi', 'Sadachbia', 'Sadaltager', 'Schedar',
+  'Zubenelgenubi'
+]);
+// OpenAI fallback voices per persona + language (gpt-4o-mini-tts).
+const OPENAI_VOICE_BY_PERSONA_LANG = {
+  aura: {
+    pt: 'nova', en: 'alloy', es: 'nova', fr: 'shimmer', de: 'echo',
+    it: 'ballad', zh: 'fable', ja: 'sage', ar: 'coral', ru: 'ash', hi: 'alloy'
+  },
+  supervisor: {
+    pt: 'onyx', en: 'onyx', es: 'onyx', fr: 'onyx', de: 'onyx',
+    it: 'onyx', zh: 'onyx', ja: 'onyx', ar: 'onyx', ru: 'onyx', hi: 'onyx'
+  }
+};
+const ALLOWED_OPENAI_VOICES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer']);
+
 const __rateLimitBuckets = new Map();
 function isAdminReq(req) {
   const authHeader = req.headers['authorization'] || req.headers['x-nexus-admin-key'] || '';
@@ -1397,8 +1431,20 @@ const server = http.createServer(async (req, res) => {
 
     const shortLang = tl.toLowerCase().slice(0, 2);
     const spokenLangName = LANG_TO_NAME[shortLang] || 'Portuguese (Brazil)';
+    // Voice: explicit ?voice= / { voice } wins only if allowlisted, otherwise
+    // the persona + language table decides (V5). Resolved before the cache key
+    // so different voices do not share cached audio.
+    const requestedVoice = String(postBody.voice || url.searchParams.get('voice') || '').trim();
+    const ttsPersonaKey = persona === 'supervisor' ? 'supervisor' : 'aura';
+    const personaVoices = VOICE_BY_PERSONA_LANG[ttsPersonaKey] || {};
+    const voiceName = (requestedVoice && ALLOWED_GEMINI_VOICES.has(requestedVoice))
+      ? requestedVoice
+      : (personaVoices[shortLang] || (ttsPersonaKey === 'supervisor' ? 'Charon' : 'Leda'));
+    const openAiVoice = (requestedVoice && ALLOWED_OPENAI_VOICES.has(requestedVoice))
+      ? requestedVoice
+      : ((OPENAI_VOICE_BY_PERSONA_LANG[ttsPersonaKey] || {})[shortLang] || (ttsPersonaKey === 'supervisor' ? 'onyx' : 'nova'));
 
-    const cacheKey = `${persona}:${tl}:${emotion}:${q}`;
+    const cacheKey = `${persona}:${tl}:${emotion}:${voiceName}:${q}`;
     if (!globalThis.__nexusTtsCache) {
       globalThis.__nexusTtsCache = new Map();
     }
@@ -1456,7 +1502,6 @@ const server = http.createServer(async (req, res) => {
     const geminiKey = (clientKey || process.env.GEMINI_API_KEY || '').trim();
     if (geminiKey) {
       const isSupervisor = persona === 'supervisor';
-      const voiceName = isSupervisor ? 'Charon' : 'Leda';
       let voiceStyle = isSupervisor
         ? 'calm, warm, natural, empathetic and clear conversational male voice'
         : 'sweet, cute, gentle, warm, polite, natural and friendly young female voice';
@@ -1555,7 +1600,7 @@ const server = http.createServer(async (req, res) => {
               },
               body: JSON.stringify({
                 model: 'gpt-4o-mini-tts',
-                voice: isSupervisor ? 'onyx' : 'nova',
+                voice: openAiVoice,
                 input: q,
                 instructions: `Speak naturally in ${spokenLangName} with a ${voiceStyle}.`,
                 response_format: 'mp3'
@@ -1857,7 +1902,7 @@ const server = http.createServer(async (req, res) => {
         response: finalReply,
         thought: resCompanion.thought || '',
         groundingSources: resCompanion.groundingSources || [],
-        lang: reqLang,
+        lang: resCompanion.lang || reqLang,
         quota
       });
     } catch (e) {
@@ -1873,7 +1918,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const audioBase64 = String(body.audioBase64 || '').trim();
       const mimeType = String(body.mimeType || 'audio/webm').trim();
-      const reqLang = (body.lang || 'pt').toLowerCase().slice(0, 2);
+      const reqLang = (body.lang || body.language || 'pt').toLowerCase().slice(0, 2);
       const langName = LANG_TO_NAME[reqLang] || 'Portuguese (Brazil)';
       if (!audioBase64) return jsonResponse(res, 400, { error: 'audioBase64 é obrigatório.' });
 
@@ -2079,10 +2124,14 @@ const server = http.createServer(async (req, res) => {
         return jsonResponse(res, 503, { error: 'SERVER_KEY_NOT_CONFIGURED' });
       }
 
+      const reqLang = String(body.lang || body.language || 'pt').toLowerCase().slice(0, 2);
+      const langDirective = reqLang !== 'pt'
+        ? `[LANGUAGE: Answer entirely in ${LANG_TO_NAME[reqLang] || 'English'}. If the user's message is written in a different language, or the user asks to switch languages, answer in THAT language instead and keep using it for all subsequent replies. The UI language is only the initial default, never a lock — the language of the message wins.]\n`
+        : '';
       const result = await streamWithThinking({
         apiKey,
         contents: body.contents,
-        systemInstruction: body.systemInstruction,
+        systemInstruction: langDirective + (body.systemInstruction || ''),
         thinkingLevel: body.thinkingLevel || 'MEDIUM',
         clientTemporal: body.clientTemporal,
         onThoughtChunk: (delta, fullThought) => {
@@ -2096,7 +2145,8 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 200, {
         text: result.answer,
         thought: result.thought,
-        latencyMs: result.latencyMs
+        latencyMs: result.latencyMs,
+        lang: reqLang
       });
     } catch (e) {
       return jsonResponse(res, 500, { error: e.message });
@@ -2464,7 +2514,8 @@ const server = http.createServer(async (req, res) => {
 
   // 6l. Server-Side Localization JSON Dictionary (/api/locales/*)
   if (pathname.startsWith('/api/locales/')) {
-    const lang = pathname.slice('/api/locales/'.length).trim().toLowerCase() || 'pt';
+    const urlLang = pathname.slice('/api/locales/'.length).trim().toLowerCase();
+    const lang = serverI18n.supportedLangs.includes(urlLang) ? urlLang : serverI18n.detectLang(req);
     return jsonResponse(res, 200, serverI18n.getLocaleDict(lang));
   }
 

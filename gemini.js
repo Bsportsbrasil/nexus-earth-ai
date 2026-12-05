@@ -5,14 +5,20 @@ let serverAvailable = true;
 let ws = null;
 const wsListeners = new Set();
 
+function getUiLangCode() {
+  const code = ((window.I18nEngine && window.I18nEngine.currentLang) || (typeof localStorage !== 'undefined' && localStorage.getItem('nexus_lang')) || (navigator.language || 'pt')).toLowerCase().slice(0, 2);
+  return ['pt', 'en', 'es', 'fr', 'de', 'it', 'zh', 'ja', 'ar', 'ru', 'hi'].includes(code) ? code : 'pt';
+}
+
 function getClientTemporal() {
   const d = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+  const bcp47 = { pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', zh: 'zh-CN', ja: 'ja-JP', ar: 'ar-SA', ru: 'ru-RU', hi: 'hi-IN' }[getUiLangCode()] || 'pt-BR';
   return {
     iso: d.toISOString(),
     timeZone,
-    localeDate: d.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
-    localeTime: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    localeDate: d.toLocaleDateString(bcp47, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+    localeTime: d.toLocaleTimeString(bcp47, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   };
 }
 
@@ -95,6 +101,7 @@ window.Gemini = {
             contents,
             systemInstruction,
             clientTemporal: getClientTemporal(),
+            lang: getUiLangCode(),
             apiKey: localKey || undefined
           })
         });

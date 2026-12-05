@@ -7,9 +7,12 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test_suite.js && node scripts/security_and_42_engines_test.js"
+    "test": "node test_suite.js && node scripts/security_and_42_engines_test.js",
+    "test:i18n": "node scripts/test_i18n_coverage.cjs",
+    "test:i18n-persistence": "node scripts/test_i18n_persistence.cjs",
+    "test:all": "npm test && npm run test:i18n && npm run test:i18n-persistence"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   }
 }

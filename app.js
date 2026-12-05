@@ -24,7 +24,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   const installBtn = document.getElementById('pwa-install-btn');
   if (installBtn && window.innerWidth > 768) {
     installBtn.style.display = 'inline-flex';
-    installBtn.textContent = '📲 Instalar App';
+    installBtn.textContent = (typeof I18nEngine !== 'undefined' ? I18nEngine.t('pwaInstallApp', '📲 Instalar App') : '📲 Instalar App');
   }
 });
 
@@ -32,7 +32,7 @@ window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   const installBtn = document.getElementById('pwa-install-btn');
   if (installBtn) {
-    installBtn.textContent = '✅ App Instalado';
+    installBtn.textContent = (typeof I18nEngine !== 'undefined' ? I18nEngine.t('pwaAppInstalled', '✅ App Instalado') : '✅ App Instalado');
   }
 });
 
@@ -230,6 +230,12 @@ const NexusRouter = (() => {
     // 3. Lazy-initialize & wake up only the active route's engines/canvases
     activateRouteModules(route);
 
+    // 3b. Re-apply the active language to lazily rendered content (fix C6):
+    // content mounted after a language switch would otherwise stay in PT.
+    if (typeof I18nEngine !== 'undefined' && I18nEngine.translateDom) {
+      try { I18nEngine.translateDom(document); } catch (_) {}
+    }
+
     // 4. Update Browser URL cleanly (History API with safe fallback)
     if (updateHistory) {
       const cleanPath = ROUTE_PATHS[route] || '/';
@@ -342,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const { outcome } = await deferredInstallPrompt.userChoice;
         if (outcome === 'accepted') {
           deferredInstallPrompt = null;
-          installBtn.textContent = '✅ App Instalado';
+          installBtn.textContent = (typeof I18nEngine !== 'undefined' ? I18nEngine.t('pwaAppInstalled', '✅ App Instalado') : '✅ App Instalado');
         }
       } else if (installModal) {
         installModal.classList.add('open');

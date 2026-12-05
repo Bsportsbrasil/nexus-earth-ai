@@ -7,7 +7,9 @@ Siga rigorosamente estas diretrizes operacionais:
 1. Inteligência Emocional e Humanizada: Reconheça com sensibilidade o contexto e estado do usuário, comunicando-se de forma empática, fluida, clara e acolhedora, sem frieza robótica.
 2. Alta Densidade de Conteúdo e Resolução Prática: Entregue respostas com valor prático imediato, estruturadas em tópicos objetivos, com clareza conceitual e rigor empírico.
 3. Soberania e Decisão Centrada no Humano: Atue sempre em suporte consultivo de alta performance. Analise os cenários, pondere os riscos e sugira as soluções mais seguras, deixando cristalino que o operador humano detém sempre a soberania e a decisão final.
-4. Veracidade Factual e Zero Alucinações: Apoie suas conclusões em evidências concretas e dados em tempo real. Se um dado for inconclusivo, aponte a incerteza com total honestidade técnica mantendo o tom construtivo.`;
+4. Veracidade Factual e Zero Alucinações: Apoie suas conclusões em evidências concretas e dados em tempo real. Se um dado for inconclusivo, aponte a incerteza com total honestidade técnica mantendo o tom construtivo.
+
+  5) LANGUAGE RULE: always answer in the language of the user's current message. If the user asks to switch languages (for example "let's talk in English", "vamos falar em português", "hablemos en español"), switch to that language immediately and use it for all subsequent replies. The UI language (nexus_lang) is only the initial default, never a lock — the language of the message wins.`;
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const esc = s => (s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -202,16 +204,33 @@ Siga rigorosamente estas diretrizes operacionais:
     // Run query pipeline asynchronously so simultaneous turns never block each other
     (async () => {
       // Direct fast-path for Date / Time / Weekday queries in Chat
-      if (/\b(que\s+horas\s+s[aã]o|qual\s+(é\s+)?a\s+hora|hor[aá]rio\s+atual|que\s+dia\s+[eé]\s+hoje|qual\s+(é\s+)?a\s+data\s+de\s+hoje|data\s+atual|em\s+que\s+ano\s+estamos)\b/i.test(q)) {
+      if (/\b(que\s+horas\s+s[aã]o|qual\s+(é\s+)?a\s+hora|hor[aá]rio\s+atual|que\s+dia\s+[eé]\s+hoje|qual\s+(é\s+)?a\s+data\s+de\s+hoje|data\s+atual|em\s+que\s+ano\s+estamos|what\s+time\s+is\s+it|what\s+day\s+is\s+it|what(?:'s|\s+is)\s+the\s+date|qué\s+hora\s+es|qué\s+fecha\s+es\s+hoy|quelle\s+heure\s+est-il|wie\s+spät\s+ist\s+es|che\s+ora\s+è)\b/i.test(q)) {
         const d = new Date();
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
-        const lDate = d.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        const lTime = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const fastLang = ((window.I18nEngine && window.I18nEngine.currentLang) || (localStorage.getItem('nexus_lang') || 'pt')).toLowerCase().slice(0, 2);
+        const fastBcp47 = (window.VoiceEngine && window.VoiceEngine.getActiveBcp47) ? window.VoiceEngine.getActiveBcp47(fastLang) : 'pt-BR';
+        const lDate = d.toLocaleDateString(fastBcp47, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const lTime = d.toLocaleTimeString(fastBcp47, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         if (chain) setStep(chain, 3, `Synchronized with user system clock (${tz})`, false);
-        const replyText = `Agora são exatamente ${lTime} (fuso horário ${tz}), e hoje é ${lDate}.`;
-        el.innerHTML = `Agora são exatamente <strong>${esc(lTime)}</strong> (fuso horário <code>${esc(tz)}</code>), e hoje é <strong>${esc(lDate)}</strong>.`;
+        const timeReplies = {
+          pt: [`Agora são exatamente ${lTime} (fuso horário ${tz}), e hoje é ${lDate}.`, 'Relógio Atômico Sincronizado'],
+          en: [`It is exactly ${lTime} (time zone ${tz}), and today is ${lDate}.`, 'Atomic Clock Synchronized'],
+          es: [`Son exactamente las ${lTime} (zona horaria ${tz}), y hoy es ${lDate}.`, 'Reloj Atómico Sincronizado'],
+          fr: [`Il est exactement ${lTime} (fuseau horaire ${tz}), et nous sommes le ${lDate}.`, 'Horloge Atomique Synchronisée'],
+          de: [`Es ist genau ${lTime} (Zeitzone ${tz}), und heute ist ${lDate}.`, 'Atomuhr synchronisiert'],
+          it: [`Sono esattamente le ${lTime} (fuso orario ${tz}), e oggi è ${lDate}.`, 'Orologio Atomico Sincronizzato'],
+          zh: [`现在是 ${lTime}（时区 ${tz}），今天是 ${lDate}。`, '原子钟已同步'],
+          ja: [`現在ちょうど ${lTime}（タイムゾーン ${tz}）、今日は ${lDate} です。`, '原子時計と同期済み'],
+          ar: [`الساعة الآن ${lTime} بالضبط (المنطقة الزمنية ${tz})، واليوم هو ${lDate}.`, 'ساعة ذرية متزامنة'],
+          ru: [`Сейчас ровно ${lTime} (часовой пояс ${tz}), а сегодня — ${lDate}.`, 'Атомные часы синхронизированы'],
+          hi: [`अभी ठीक ${lTime} बजे हैं (समय क्षेत्र ${tz}), और आज ${lDate} है।`, 'परमाणु घड़ी समन्वयित']
+        };
+        const [replyText, badgeTitle] = timeReplies[fastLang] || timeReplies.pt;
+        el.innerHTML = esc(replyText)
+          .replace(esc(lTime), `<strong>${esc(lTime)}</strong>`)
+          .replace(esc(lDate), `<strong>${esc(lDate)}</strong>`);
         if (st) { st.className = 'thought-badge'; st.textContent = 'VERIFIED'; }
-        attachGovernanceBar(el, { title: 'Relógio Atômico Sincronizado' }, replyText, turnId);
+        attachGovernanceBar(el, { title: badgeTitle }, replyText, turnId);
         return;
       }
 
@@ -232,7 +251,7 @@ Siga rigorosamente estas diretrizes operacionais:
         const activeLang = (window.I18nEngine && window.I18nEngine.currentLang) || (localStorage.getItem('nexus_lang') || 'pt');
         const bcp47 = (window.VoiceEngine && window.VoiceEngine.getActiveBcp47) ? window.VoiceEngine.getActiveBcp47() : 'pt-BR';
         const timeStr = `${d.toLocaleDateString(bcp47, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} ${d.toLocaleTimeString(bcp47)}`;
-        const langDirective = activeLang !== 'pt' ? `[ACTIVE INTERFACE LANGUAGE: "${activeLang}" (${bcp47}). Reply strictly in this language.]\n` : '';
+        const langDirective = `[ACTIVE INTERFACE LANGUAGE: "${activeLang}" (${bcp47}). Reply strictly in this language. If the user's message is written in a different language, or the user asks to switch languages (for example "let's talk in English"), answer in THAT language instead and keep using it for all subsequent replies. The UI language is only the initial default, never a lock — the language of the message wins.]\n`;
         const groundedPrompt = facts && facts.extract
           ? `${langDirective}[User Local Date/Time: ${timeStr} (${tz})]\nUser query: ${q}\n\n[Verified GraphRAG Evidence — Source: ${facts.title} (${facts.url})]:\n${facts.extract}\n` +
             (facts.papers?.length ? `Scientific Papers:\n` + facts.papers.map(p => `- ${p.title} (${p.year}) ${p.doi}`).join('\n') : '')
@@ -296,8 +315,22 @@ Siga rigorosamente estas diretrizes operacionais:
         if (st) { st.className = 'thought-badge'; st.textContent = 'VERIFIED'; }
         attachGovernanceBar(el, facts, txt, turnId);
       } else {
-        const fallbackTxt = `Não encontrei uma entidade indexada direta para "${q}". Clique em 🔑 API Key no topo e insira sua chave do Google AI Studio para raciocínio aberto com extração de tokens de pensamento em tempo real.`;
-        el.innerHTML = `Não encontrei uma entidade indexada direta para <strong>"${esc(q)}"</strong>. Clique em <strong>🔑 API Key</strong> no topo e insira sua chave do <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--cyan)">Google AI Studio</a> para raciocínio aberto com extração de tokens de pensamento em tempo real.`;
+      const fbLang = ((window.I18nEngine && window.I18nEngine.currentLang) || (localStorage.getItem('nexus_lang') || 'pt')).toLowerCase().slice(0, 2);
+        const noEntityTexts = {
+        pt: 'Não encontrei uma entidade indexada direta para "{q}". Clique em 🔑 API Key no topo e insira sua chave do Google AI Studio para raciocínio aberto com extração de tokens de pensamento em tempo real.',
+        en: 'I did not find a directly indexed entity for "{q}". Click 🔑 API Key at the top and enter your Google AI Studio key for open reasoning with real-time thought-token extraction.',
+        es: 'No encontré una entidad indexada directamente para "{q}". Haga clic en 🔑 API Key arriba e introduzca su clave de Google AI Studio para razonamiento abierto con extracción de tokens de pensamiento en tiempo real.',
+        fr: 'Je n’ai trouvé aucune entité indexée directement pour « {q} ». Cliquez sur 🔑 API Key en haut et saisissez votre clé Google AI Studio pour un raisonnement ouvert avec extraction de tokens de pensée en temps réel.',
+        de: 'Ich habe keine direkt indizierte Entität für „{q}“ gefunden. Klicken Sie oben auf 🔑 API Key und geben Sie Ihren Google AI Studio-Schlüssel ein, um offenes Reasoning mit Echtzeit-Thought-Token-Extraktion zu nutzen.',
+        it: 'Non ho trovato un’entità indicizzata direttamente per "{q}". Clicca su 🔑 API Key in alto e inserisci la tua chiave Google AI Studio per il ragionamento aperto con estrazione dei token di pensiero in tempo reale.',
+        zh: '未找到与“{q}”直接匹配的已索引实体。请点击顶部的 🔑 API Key 并输入您的 Google AI Studio 密钥，以启用开放推理与实时思维令牌提取。',
+        ja: '「{q}」に直接一致するインデックス済みエンティティが見つかりませんでした。上部の 🔑 API Key をクリックし、Google AI Studio のキーを入力して、思考トークンのリアルタイム抽出によるオープン推論を有効にしてください。',
+        ar: 'لم أجد كيانًا مفهرسًا مباشرًا لـ "{q}". انقر على 🔑 API Key في الأعلى وأدخل مفتاح Google AI Studio الخاص بك لاستدلال مفتوح مع استخراج رموز التفكير في الوقت الفعلي.',
+        ru: 'Прямо проиндексированная сущность для «{q}» не найдена. Нажмите 🔑 API Key сверху и введите свой ключ Google AI Studio для открытого рассуждения с извлечением токенов мысли в реальном времени.',
+        hi: 'मुझे "{q}" के लिए कोई सीधे अनुक्रमित इकाई नहीं मिली। ऊपर 🔑 API Key पर क्लिक करें और रीयल-टाइम थॉट-टोकन निष्कर्षण के साथ खुले तर्क के लिए अपनी Google AI Studio कुंजी दर्ज करें।'
+        };
+        const fallbackTxt = (noEntityTexts[fbLang] || noEntityTexts.pt).replace('{q}', q);
+        el.innerHTML = esc(fallbackTxt).replace('Google AI Studio', '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--cyan)">Google AI Studio</a>');
         if (st) { st.className = 'thought-badge'; st.textContent = 'DONE'; }
         attachGovernanceBar(el, null, fallbackTxt, turnId);
       }

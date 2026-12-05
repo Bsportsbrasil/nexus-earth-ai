@@ -231,13 +231,45 @@ const VoiceEngine = (function () {
       text = text
         .replace(/(\d+)%/g, '$1 percent')
         .replace(/\$\s*(\d+)/g, '$1 dollars');
+    } else if (targetLang === 'fr') {
+      text = text
+        .replace(/(\d+)%/g, '$1 pour cent')
+        .replace(/\$\s*(\d+)/g, '$1 dollars');
+    } else if (targetLang === 'de') {
+      text = text
+        .replace(/(\d+)%/g, '$1 Prozent')
+        .replace(/\$\s*(\d+)/g, '$1 Dollar');
+    } else if (targetLang === 'it') {
+      text = text
+        .replace(/(\d+)%/g, '$1 per cento')
+        .replace(/\$\s*(\d+)/g, '$1 dollari');
+    } else if (targetLang === 'zh') {
+      text = text
+        .replace(/(\d+)%/g, '百分之$1')
+        .replace(/\$\s*(\d+)/g, '$1美元');
+    } else if (targetLang === 'ja') {
+      text = text
+        .replace(/(\d+)%/g, '$1パーセント')
+        .replace(/\$\s*(\d+)/g, '$1ドル');
+    } else if (targetLang === 'ar') {
+      text = text
+        .replace(/(\d+)%/g, '$1 بالمئة')
+        .replace(/\$\s*(\d+)/g, '$1 دولار');
+    } else if (targetLang === 'ru') {
+      text = text
+        .replace(/(\d+)%/g, '$1 процентов')
+        .replace(/\$\s*(\d+)/g, '$1 долларов');
+    } else if (targetLang === 'hi') {
+      text = text
+        .replace(/(\d+)%/g, '$1 प्रतिशत')
+        .replace(/\$\s*(\d+)/g, '$1 डॉलर');
     }
 
     return text.replace(/\s+/g, ' ').trim();
   }
 
   /**
-   * Splits utterance into natural conversational turns (up to 320 chars) so Gemini 3.8 Neural TTS
+   * Splits utterance into natural conversational turns (up to 320 chars) so Gemini 2.5 Neural TTS
    * synthesizes whole multi-sentence expressions with unified human prosody and emotional warmth.
    */
   /**
@@ -296,7 +328,7 @@ const VoiceEngine = (function () {
    *  - Chunk 0 (short first sentence) starts playing in ~1.5s.
    *  - Chunks 1..N finish downloading in RAM while Chunk 0 is playing, so transitions are 0ms and never freeze!
    */
-  function playCloudNeuralChunks(chunks, bcp47, rate, persona, emotion, onChunk, onDone, resolve, fallbackFn) {
+  function playCloudNeuralChunks(chunks, bcp47, rate, persona, emotion, onChunk, onDone, resolve, fallbackFn, voiceNameOpt = '') {
     let idx = 0;
     const objectUrlsToRevoke = [];
 
@@ -305,7 +337,8 @@ const VoiceEngine = (function () {
       try { localKey = localStorage.getItem('nexus_gemini_key') || ''; } catch (_) {}
       const keyParam = localKey ? `&key=${encodeURIComponent(localKey)}` : '';
       const emotionParam = emotion && emotion !== 'neutral' ? `&emotion=${encodeURIComponent(emotion)}` : '';
-      return `/api/tts?persona=${encodeURIComponent(persona || 'aura')}&tl=${encodeURIComponent(bcp47)}${emotionParam}&q=${encodeURIComponent(phrase)}${keyParam}`;
+      const voiceParam = voiceNameOpt ? `&voice=${encodeURIComponent(voiceNameOpt)}` : '';
+      return `/api/tts?persona=${encodeURIComponent(persona || 'aura')}&tl=${encodeURIComponent(bcp47)}${emotionParam}${voiceParam}&q=${encodeURIComponent(phrase)}${keyParam}`;
     }
 
     function applyPureStudioTimbre(audioEl) {
@@ -416,7 +449,7 @@ const VoiceEngine = (function () {
   }
 
   /**
-   * Speaks utterance using Expressive Gemini 3.8 Neural TTS (/api/tts — voice 'Leda' for AURA:
+   * Speaks utterance using Expressive Gemini 2.5 Neural TTS (/api/tts — voice 'Leda' for AURA:
    * sweet, cute, gentle, warm & affectionate human female voice).
    * Falls back to local browser SpeechSynthesis only if completely offline.
    */
@@ -425,6 +458,7 @@ const VoiceEngine = (function () {
       persona = 'aura',
       emotion = 'neutral',
       lang = null,
+      voice = null,
       onStart = null,
       onDone = null,
       onChunk = null,
@@ -443,6 +477,7 @@ const VoiceEngine = (function () {
       return Promise.resolve();
     }
 
+    const requestedVoice = voice || preferredVoiceName || '';
     const bestLocalVoice = pickBestVoice(persona, activeLang);
     const chunks = splitIntoBreathGroups(clean);
     isSpeaking = true;
@@ -450,7 +485,7 @@ const VoiceEngine = (function () {
     if (onStart) {
       onStart({
         totalChunks: chunks.length,
-        voiceName: `Gemini 3.8 Neural (${persona === 'supervisor' ? 'Charon' : 'Leda - Doce & Gentil'})`,
+        voiceName: `Gemini 2.5 Neural (${persona === 'supervisor' ? 'Charon' : 'Leda - Doce & Gentil'})`,
         lang: bcp47,
         emotion
       });
@@ -515,9 +550,9 @@ const VoiceEngine = (function () {
         speakNextLocal();
       }
 
-      // Always prioritize Expressive Gemini 3.8 Neural Audio (/api/tts — Leda) for a genuinely human,
+      // Always prioritize Expressive Gemini 2.5 Neural Audio (/api/tts — Leda) for a genuinely human,
       // sweet, cute and gentle voice on every device and browser!
-      playCloudNeuralChunks(chunks, bcp47, rate, persona, emotion, onChunk, onDone, resolve, speakLocalBrowserFallback);
+      playCloudNeuralChunks(chunks, bcp47, rate, persona, emotion, onChunk, onDone, resolve, speakLocalBrowserFallback, requestedVoice);
     });
   }
 

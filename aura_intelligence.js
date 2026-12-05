@@ -51,6 +51,14 @@ function setLanguage(lang) {
   document.getElementById('footer-text').innerText = t.footerText;
   document.getElementById('userInput').placeholder = t.inputPlaceholder;
   document.getElementById('btn-send').innerText = t.btnSend;
+  // Persist the choice platform-wide and sync the main NEXUS engine, so the
+  // language chosen here becomes the language of AURA chat, TTS/STT and the
+  // main app too (V1).
+  try { localStorage.setItem('nexus_lang', lang); } catch (_) {}
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  if (window.I18nEngine && window.I18nEngine.applyLanguage) {
+    try { window.I18nEngine.applyLanguage(lang); } catch (_) {}
+  }
 }
 
 // Carrossel
@@ -104,6 +112,8 @@ if (chatForm) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
+          language: currentLang,
+          lang: currentLang,
           userName: 'Empresário / Diretor',
           systemContext: `Você é Dr. Arthur Vance, sócio-diretor executivo da Aura Intelligence Global (Agência de Superinteligência e Otimização para Modelos de Linguagem e Buscadores). Responda com clareza executiva, segurança, foco em resultados de negócios e sem clichês genéricos. Se o usuário falar em outro idioma (inglês, espanhol, alemão, mandarim, etc.) ou pedir tradução, responda com perfeita fluência e autoridade no idioma solicitado do início ao fim (Idioma atual da página: ${currentLang}).`
         })
